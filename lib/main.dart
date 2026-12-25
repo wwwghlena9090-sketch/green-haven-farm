@@ -26,11 +26,11 @@ class GreenHavenApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const WidgetsApp(
+    return WidgetsApp(
       title: 'الواحة الخضراء',
-      color: Color(0xFF5DA63D),
+      color: const Color(0xFF5DA63D),
       debugShowCheckedModeBanner: false,
-      home: FarmGameScreen(),
+      home: const FarmGameScreen(),
       pageRouteBuilder: _defaultPageRouteBuilder,
     );
   }
