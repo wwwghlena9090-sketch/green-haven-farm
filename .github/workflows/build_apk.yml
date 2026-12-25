@@ -1,0 +1,62 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build Release APK (sideload-ready)
+        run: flutter build apk --release --target-platform android-arm64,android-arm
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/green-haven-farm-v0.1-base.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: green-haven-farm-v0.1-base-apk
+          path: build/app/outputs/flutter-apk/green-haven-farm-v0.1-base.apk
+          retention-days: 30
+
+      - name: Publish APK Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0-base
+          name: "الواحة الخضراء — أساس اللعبة v0.1.0"
+          body: |
+            النسخة الأساسية (Foundation) من لعبة **الواحة الخضراء** 🌿
+            - تعمل **100% بدون إنترنت (Offline)**
+            - رسوميات 2D احترافية مستوحاة من Green Farm 3 مع إضاءة صباحية وغروب ذهبي ومساء دافئ
+            - حركة ناعمة للشخصية، تحريك الكاميرا والتقريب باللمس، وتفاعل مع الأشجار والبئر والبحيرة والبيت
+            - موسيقى ريفية ومؤثرات صوتية مدمجة
+          files: build/app/outputs/flutter-apk/green-haven-farm-v0.1-base.apk
+          draft: false
+          prerelease: true
