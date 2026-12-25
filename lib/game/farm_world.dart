@@ -577,14 +577,14 @@ class FarmWorld {
 
     // Update label timer
     if (inspectedTimer > 0) {
-      inspectedTimer = math.max(0, inspectedTimer - safeDt);
+      inspectedTimer = math.max(0.0, inspectedTimer - safeDt);
       if (inspectedTimer == 0) inspectedLabel = null;
     }
 
     // Update prop bounce timers
     for (final p in props) {
       if (p.bounceTime > 0) {
-        p.bounceTime = math.max(0, p.bounceTime - safeDt * 2.1);
+        p.bounceTime = math.max(0.0, p.bounceTime - safeDt * 2.1);
       }
     }
 
@@ -861,7 +861,7 @@ class FarmWorld {
     }
 
     if (farmer.happyJump > 0) {
-      farmer.happyJump = math.max(0, farmer.happyJump - dt * 2.8);
+      farmer.happyJump = math.max(0.0, farmer.happyJump - dt * 2.8);
     }
 
     // Natural eye blinking
