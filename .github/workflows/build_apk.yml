@@ -49,26 +49,28 @@ jobs:
           tail -n 20 /tmp/build.log
 
       - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/green-haven-farm-v0.1-base.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/green-haven-farm-v0.2-base.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: green-haven-farm-v0.1-base-apk
-          path: build/app/outputs/flutter-apk/green-haven-farm-v0.1-base.apk
+          name: green-haven-farm-v0.2-base-apk
+          path: build/app/outputs/flutter-apk/green-haven-farm-v0.2-base.apk
           retention-days: 30
 
       - name: Publish APK Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0-base
-          name: "الواحة الخضراء — أساس اللعبة v0.1.0"
+          tag_name: v0.2.0-base
+          name: "الواحة الخضراء — التحديث البصري v0.2.0"
           body: |
-            النسخة الأساسية (Foundation) من لعبة **الواحة الخضراء** 🌿
-            - تعمل **100% بدون إنترنت (Offline)**
-            - رسوميات 2D احترافية مستوحاة من Green Farm 3 مع إضاءة صباحية وغروب ذهبي ومساء دافئ
-            - حركة ناعمة للشخصية، تحريك الكاميرا والتقريب باللمس، وتفاعل مع الأشجار والبئر والبحيرة والبيت
-            - موسيقى ريفية ومؤثرات صوتية مدمجة
-          files: build/app/outputs/flutter-apk/green-haven-farm-v0.1-base.apk
+            تحديث بصري شامل لأساس لعبة **الواحة الخضراء** 🌿✨
+            - إزالة العشب والهالة الوردية نهائياً من **البيت الريفي** و**البئر الحجري** و**الحظيرة**
+            - خامة عشب طبيعية سلسة (`tile_grass`) وممرات ترابية وحجرية خام (`tile_dirt`)
+            - **بحيرة طبيعية عضوية** جديدة بأحجار نهرية ورصيف خشبي وزنابق ماء وقصب ولمعان حي
+            - **سياج خشبي**، **شجيرات أزهار**، **حزم قش**، **دوار شمس**، **صناديق محصول**، **فوانيس**، و**أحواض زراعة Isometric** كلها مرسومة ومطابقة للأشجار
+            - أيقونات **الذهب والجواهر** ثلاثية الأبعاد لامعة (Coin & Gem)
+            - إصلاح تداخل شريط الساعة والبطارية بأعلى الشاشة على الأجهزة اللوحية والهواتف
+          files: build/app/outputs/flutter-apk/green-haven-farm-v0.2-base.apk
           draft: false
           prerelease: true

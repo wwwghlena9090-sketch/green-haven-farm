@@ -4,7 +4,8 @@ import 'dart:ui';
 import '../audio/farm_audio.dart';
 import 'world_models.dart';
 
-/// Holds live world simulation state, camera kinematics, interactions, and ambience.
+/// Holds live world simulation state, clean Green Farm 3 isometric layout,
+/// camera kinematics, interactions, and living countryside ambience.
 class FarmWorld {
   FarmWorld() {
     _populateWorld();
@@ -13,15 +14,12 @@ class FarmWorld {
   final math.Random _rng = math.Random(108);
 
   final List<WorldProp> props = [];
-  final List<FenceSegment> fences = [];
-  final List<GrassTuft> grassTufts = [];
-  final List<PondLily> pondLilies = [];
   final List<Butterfly> butterflies = [];
   final List<CloudShadow> clouds = [];
   final List<SongBird> birds = [];
   final List<Particle> particles = [];
 
-  final FarmerEntity farmer = FarmerEntity(x: 1030, y: 745);
+  final FarmerEntity farmer = FarmerEntity(x: 1090, y: 740);
 
   double time = 0.0;
   double _smokeTimer = 0.0;
@@ -29,16 +27,15 @@ class FarmWorld {
   double _rippleTimer = 0.0;
 
   // Camera state in world coordinates (center of viewport) + zoom
-  double camX = 1090.0;
-  double camY = 700.0;
-  double targetCamX = 1090.0;
-  double targetCamY = 700.0;
-  double zoom = 1.0;
-  double targetZoom = 1.0;
+  double camX = 1125.0;
+  double camY = 710.0;
+  double targetCamX = 1125.0;
+  double targetCamY = 710.0;
+  double zoom = 0.96;
+  double targetZoom = 0.96;
 
   LightingMood mood = LightingMood.morning;
 
-  // Temporary feedback banner when player taps an interactive object
   String? inspectedLabel;
   double inspectedTimer = 0.0;
   int interactionCount = 0;
@@ -46,14 +43,14 @@ class FarmWorld {
   bool isTitleScreen = true;
 
   void _populateWorld() {
-    // === HERO BUILDINGS ===
+    // === HERO BUILDINGS (spotless bare stone foundations, zero grass skirts!) ===
     props.add(
       WorldProp(
         id: 'farmhouse',
         type: WorldPropType.farmhouse,
-        x: 920,
-        y: 560,
-        scale: 0.62,
+        x: 935,
+        y: 545,
+        scale: 0.60,
         hitRadius: 120,
         collisionRadius: 96,
         labelAr: 'البيت الريفي الدافئ',
@@ -65,7 +62,7 @@ class FarmWorld {
         id: 'red_barn',
         type: WorldPropType.redBarn,
         x: 1475,
-        y: 495,
+        y: 515,
         scale: 0.56,
         hitRadius: 112,
         collisionRadius: 90,
@@ -77,115 +74,176 @@ class FarmWorld {
       WorldProp(
         id: 'stone_well',
         type: WorldPropType.stoneWell,
-        x: 1175,
-        y: 675,
+        x: 1215,
+        y: 660,
         scale: 0.34,
-        hitRadius: 52,
+        hitRadius: 54,
         collisionRadius: 34,
         labelAr: 'بئر الماء الصافي',
       ),
     );
 
-    // === LUSH FRUIT & OLIVE ORCHARDS (showcasing richer variety than Green Farm 3!) ===
+    // === NATURAL ORGANIC FARM POND (hand-painted boulders, pier, lotus & reeds) ===
+    props.add(
+      WorldProp(
+        id: 'pond',
+        type: WorldPropType.pond,
+        x: FarmWorldConfig.pondX,
+        y: FarmWorldConfig.pondY,
+        scale: 0.72,
+        hitRadius: 190,
+        labelAr: 'البحيرة الصافية',
+      ),
+    );
+
+    // === NEATLY ALIGNED ISOMETRIC 3×2 VEGETABLE GARDEN BEDS (ready for Phase 2!) ===
+    // Placed in a dedicated sunny terrace SW of the farmhouse — ZERO overlap!
+    const originX = 705.0;
+    const originY = 785.0;
+    for (var row = 0; row < 2; row++) {
+      for (var col = 0; col < 3; col++) {
+        // Exact 2:1 isometric stagger spacing
+        final px = originX + col * 108.0 - row * 106.0;
+        final py = originY + col * 55.0 + row * 56.0;
+        props.add(
+          WorldProp(
+            id: 'plot_${row}_$col',
+            type: WorldPropType.gardenPlot,
+            x: px,
+            y: py,
+            scale: 0.56,
+            hitRadius: 44,
+            labelAr: 'أرض جاهزة للزراعة',
+          ),
+        );
+      }
+    }
+
+    // === CLEAN WOODEN FENCE BORDER (neatly framing upper yard & garden edge) ===
+    // Zero gaps, zero overlapping bushes or lanterns!
+    final fenceSegments = <(double, double, double)>[
+      // West border behind farmhouse garden
+      (635, 565, 0.50),
+      (755, 565, 0.50),
+      // North-east lawn divider between farmhouse and barn
+      (1195, 505, 0.50),
+      (1315, 505, 0.50),
+      // East side of barn
+      (1685, 535, 0.50),
+      (1805, 535, 0.50),
+      // Clean terrace border south of garden lane
+      (470, 1020, 0.52),
+      (595, 1020, 0.52),
+      (720, 1020, 0.52),
+      // South-center rustic fence framing entrance
+      (1145, 1095, 0.52),
+      (1270, 1095, 0.52),
+    ];
+    for (var i = 0; i < fenceSegments.length; i++) {
+      final (fx, fy, sc) = fenceSegments[i];
+      props.add(
+        WorldProp(
+          id: 'fence_$i',
+          type: WorldPropType.fenceH,
+          x: fx,
+          y: fy,
+          scale: sc,
+          hitRadius: 0,
+        ),
+      );
+    }
+
+    // === LUSH FRUIT & OLIVE ORCHARDS (balanced Green Farm 3 framing!) ===
     final orchardLayout =
         <(WorldPropType, double, double, double, bool, String)>[
-          // Apple Orchard (West sunlit slope)
-          (WorldPropType.appleTree, 430, 420, 0.43, false, 'شجرة تفاح مثمرة'),
-          (WorldPropType.appleTree, 605, 360, 0.39, true, 'شجرة تفاح مثمرة'),
-          (WorldPropType.appleTree, 330, 590, 0.46, true, 'شجرة تفاح مثمرة'),
-          (WorldPropType.appleTree, 535, 575, 0.41, false, 'شجرة تفاح مثمرة'),
-          (WorldPropType.appleTree, 370, 825, 0.42, false, 'شجرة تفاح مثمرة'),
-          (WorldPropType.appleTree, 625, 980, 0.44, true, 'شجرة تفاح مثمرة'),
+          // West Apple Orchard
+          (WorldPropType.appleTree, 420, 420, 0.44, false, 'شجرة تفاح مثمرة'),
+          (WorldPropType.appleTree, 605, 365, 0.40, true, 'شجرة تفاح مثمرة'),
+          (WorldPropType.appleTree, 325, 620, 0.46, true, 'شجرة تفاح مثمرة'),
+          (WorldPropType.appleTree, 495, 610, 0.41, false, 'شجرة تفاح مثمرة'),
+          (WorldPropType.appleTree, 330, 865, 0.43, false, 'شجرة تفاح مثمرة'),
+          (WorldPropType.appleTree, 490, 1145, 0.44, true, 'شجرة تفاح مثمرة'),
 
-          // Citrus Orange Grove (South-East & South-West warmth)
+          // North-Center & East Olive Grove
+          (WorldPropType.oliveTree, 795, 320, 0.42, false, 'شجرة زيتون مباركة'),
+          (WorldPropType.oliveTree, 1070, 315, 0.41, true, 'شجرة زيتون مباركة'),
           (
-            WorldPropType.orangeTree,
-            1790,
-            520,
-            0.43,
-            false,
-            'شجرة برتقال عطرية',
-          ),
-          (
-            WorldPropType.orangeTree,
-            1900,
-            710,
-            0.45,
-            true,
-            'شجرة برتقال عطرية',
-          ),
-          (
-            WorldPropType.orangeTree,
-            1765,
-            1085,
-            0.43,
-            false,
-            'شجرة برتقال عطرية',
-          ),
-          (
-            WorldPropType.orangeTree,
-            445,
-            1065,
-            0.41,
-            false,
-            'شجرة برتقال عطرية',
-          ),
-          (
-            WorldPropType.orangeTree,
-            1275,
+            WorldPropType.oliveTree,
+            1690,
             355,
-            0.38,
-            true,
-            'شجرة برتقال عطرية',
-          ),
-
-          // Ancient Mediterranean Olive Trees (Signature beauty of Green Haven!)
-          (WorldPropType.oliveTree, 765, 345, 0.42, false, 'شجرة زيتون مباركة'),
-          (WorldPropType.oliveTree, 1055, 335, 0.40, true, 'شجرة زيتون مباركة'),
-          (
-            WorldPropType.oliveTree,
-            1680,
-            360,
-            0.41,
+            0.42,
             false,
             'شجرة زيتون مباركة',
           ),
-          (WorldPropType.oliveTree, 1920, 955, 0.44, true, 'شجرة زيتون مباركة'),
+          (WorldPropType.oliveTree, 1925, 920, 0.44, true, 'شجرة زيتون مباركة'),
           (
             WorldPropType.oliveTree,
-            875,
-            1140,
+            825,
+            1175,
             0.43,
             false,
             'شجرة زيتون مباركة',
           ),
           (
             WorldPropType.oliveTree,
-            1205,
-            1150,
-            0.40,
+            1195,
+            1210,
+            0.41,
             true,
             'شجرة زيتون مباركة',
           ),
           (
             WorldPropType.oliveTree,
             1525,
-            1185,
+            1235,
             0.42,
             false,
             'شجرة زيتون مباركة',
           ),
-          (WorldPropType.oliveTree, 240, 960, 0.42, true, 'شجرة زيتون مباركة'),
+          (WorldPropType.oliveTree, 235, 1060, 0.42, true, 'شجرة زيتون مباركة'),
+
+          // East & South Citrus Orange Grove
           (
-            WorldPropType.oliveTree,
-            1980,
-            415,
+            WorldPropType.orangeTree,
+            1295,
+            340,
             0.39,
+            true,
+            'شجرة برتقال عطرية',
+          ),
+          (
+            WorldPropType.orangeTree,
+            1825,
+            505,
+            0.44,
             false,
-            'شجرة زيتون مباركة',
+            'شجرة برتقال عطرية',
+          ),
+          (
+            WorldPropType.orangeTree,
+            1895,
+            695,
+            0.45,
+            true,
+            'شجرة برتقال عطرية',
+          ),
+          (
+            WorldPropType.orangeTree,
+            1795,
+            1130,
+            0.44,
+            false,
+            'شجرة برتقال عطرية',
+          ),
+          (
+            WorldPropType.orangeTree,
+            645,
+            1110,
+            0.41,
+            false,
+            'شجرة برتقال عطرية',
           ),
         ];
-
     for (var i = 0; i < orchardLayout.length; i++) {
       final (type, x, y, sc, flip, label) = orchardLayout[i];
       props.add(
@@ -204,42 +262,21 @@ class FarmWorld {
       );
     }
 
-    // === STARTER GARDEN SOIL PLOTS (ready for Phase 2 vegetables!) ===
-    const plotStartX = 685.0;
-    const plotStartY = 740.0;
-    for (var r = 0; r < 2; r++) {
-      for (var c = 0; c < 3; c++) {
-        props.add(
-          WorldProp(
-            id: 'plot_${r}_$c',
-            type: WorldPropType.gardenPlot,
-            x: plotStartX + c * 92 + r * 26,
-            y: plotStartY + r * 66,
-            scale: 1.0,
-            hitRadius: 42,
-            labelAr: 'أرض جاهزة للزراعة',
-          ),
-        );
-      }
-    }
-
-    // === DECORATIVE FARM DETAILS ===
+    // === FLOWERING SHRUBS (carefully spaced OUTSIDE all paths & fences!) ===
     final bushes = <(double, double, double, int)>[
-      (785, 585, 1.0, 0),
-      (1060, 560, 0.95, 1),
-      (1345, 515, 0.95, 2),
-      (1610, 540, 1.05, 0),
-      (1245, 735, 0.85, 1),
-      (565, 725, 0.95, 2),
-      (1235, 905, 1.0, 0),
-      (1695, 765, 0.9, 1),
-      (975, 965, 0.95, 2),
-      (1675, 975, 0.95, 0),
-      (670, 515, 0.88, 1),
-      (1140, 440, 0.92, 2),
+      (742, 515, 0.46, 0),
+      (1135, 448, 0.45, 1),
+      (1265, 442, 0.44, 0),
+      (1635, 488, 0.48, 1),
+      (525, 755, 0.44, 0),
+      (1385, 728, 0.44, 1),
+      (1785, 815, 0.46, 0),
+      (1105, 1020, 0.45, 1),
+      (1720, 1055, 0.45, 0),
+      (915, 1085, 0.42, 1),
     ];
     for (var i = 0; i < bushes.length; i++) {
-      final (x, y, sc, v) = bushes[i];
+      final (x, y, sc, variant) = bushes[i];
       props.add(
         WorldProp(
           id: 'bush_$i',
@@ -249,22 +286,18 @@ class FarmWorld {
           scale: sc,
           swayOffset: i * 0.7,
           hitRadius: 34,
+          colorVariant: variant,
           labelAr: 'شجيرة أزهار ريفية',
-          colorVariant: v,
         ),
       );
     }
 
-    // Cheerful golden sunflowers along the farmhouse lane & barn
+    // === GOLDEN SUNFLOWERS ===
     final sunflowers = <(double, double, double)>[
-      (815, 650, 1.0),
-      (845, 665, 0.88),
-      (1355, 610, 0.95),
-      (1382, 622, 0.85),
-      (610, 865, 1.02),
-      (640, 882, 0.84),
-      (1150, 960, 0.98),
-      (1178, 972, 0.86),
+      (675, 682, 0.46),
+      (1335, 575, 0.44),
+      (1145, 920, 0.46),
+      (525, 945, 0.44),
     ];
     for (var i = 0; i < sunflowers.length; i++) {
       final (x, y, sc) = sunflowers[i];
@@ -276,21 +309,21 @@ class FarmWorld {
           y: y,
           scale: sc,
           swayOffset: i * 0.9,
-          hitRadius: 30,
+          hitRadius: 34,
           labelAr: 'دوار الشمس الذهبي',
         ),
       );
     }
 
-    // Golden hay bales near the barn
+    // === BARN HAY BALES & HARVEST CRATES ===
     props.add(
       WorldProp(
         id: 'hay_1',
         type: WorldPropType.hayBale,
-        x: 1625,
-        y: 625,
-        scale: 1.05,
-        hitRadius: 36,
+        x: 1620,
+        y: 615,
+        scale: 0.46,
+        hitRadius: 38,
         collisionRadius: 24,
         labelAr: 'حزم القش الذهبي',
       ),
@@ -299,48 +332,48 @@ class FarmWorld {
       WorldProp(
         id: 'hay_2',
         type: WorldPropType.hayBale,
-        x: 1672,
+        x: 1685,
         y: 642,
-        scale: 0.92,
+        scale: 0.42,
         hitRadius: 34,
         collisionRadius: 20,
         labelAr: 'حزم القش الذهبي',
       ),
     );
-
-    // Wooden harvest crates by the farmhouse & barn
     props.add(
       WorldProp(
         id: 'crate_1',
         type: WorldPropType.woodenCrate,
-        x: 1035,
-        y: 632,
-        scale: 1.0,
+        x: 1095,
+        y: 590,
+        scale: 0.42,
+        colorVariant: 0,
         hitRadius: 30,
-        labelAr: 'صندوق المحصول',
+        labelAr: 'صندوق التفاح الطازج',
       ),
     );
     props.add(
       WorldProp(
         id: 'crate_2',
         type: WorldPropType.woodenCrate,
-        x: 1365,
-        y: 560,
-        scale: 0.95,
-        hitRadius: 28,
+        x: 1380,
+        y: 545,
+        scale: 0.42,
         colorVariant: 1,
-        labelAr: 'صندوق البرتقال',
+        hitRadius: 30,
+        labelAr: 'صندوق البرتقال الطازج',
       ),
     );
 
-    // Warm rustic lantern posts (glow softly in Golden Sunset & Cozy Dusk!)
+    // === WARM FARM LANTERN POSTS (placed cleanly BESIDE paths, never inside!) ===
     props.add(
       WorldProp(
         id: 'lantern_1',
         type: WorldPropType.lanternPost,
-        x: 998,
-        y: 695,
-        hitRadius: 28,
+        x: 892,
+        y: 682,
+        scale: 0.44,
+        hitRadius: 30,
         labelAr: 'فانوس المزرعة',
       ),
     );
@@ -348,9 +381,10 @@ class FarmWorld {
       WorldProp(
         id: 'lantern_2',
         type: WorldPropType.lanternPost,
-        x: 1270,
-        y: 775,
-        hitRadius: 28,
+        x: 1280,
+        y: 810,
+        scale: 0.44,
+        hitRadius: 30,
         labelAr: 'فانوس البحيرة',
       ),
     );
@@ -358,117 +392,13 @@ class FarmWorld {
       WorldProp(
         id: 'lantern_3',
         type: WorldPropType.lanternPost,
-        x: 1320,
-        y: 600,
-        hitRadius: 28,
+        x: 1410,
+        y: 668,
+        scale: 0.44,
+        hitRadius: 30,
         labelAr: 'فانوس الحظيرة',
       ),
     );
-
-    // Cute wooden farm sign welcoming the player
-    props.add(
-      WorldProp(
-        id: 'sign_1',
-        type: WorldPropType.woodenSign,
-        x: 970,
-        y: 880,
-        hitRadius: 36,
-        labelAr: 'أهلاً بك في الواحة الخضراء',
-      ),
-    );
-
-    // === WOODEN FENCES ===
-    // Framing the starter garden beds
-    fences.addAll(const [
-      FenceSegment(x1: 635, y1: 690, x2: 960, y2: 690),
-      FenceSegment(x1: 635, y1: 690, x2: 635, y2: 865),
-      FenceSegment(x1: 635, y1: 865, x2: 810, y2: 865),
-      FenceSegment(x1: 880, y1: 865, x2: 985, y2: 865),
-      // Framing upper orchard edge
-      FenceSegment(x1: 645, y1: 455, x2: 800, y2: 455),
-      FenceSegment(x1: 1125, y1: 420, x2: 1350, y2: 420),
-      FenceSegment(x1: 1620, y1: 455, x2: 1790, y2: 455),
-      // Charming southern rustic fence border
-      FenceSegment(x1: 680, y1: 1030, x2: 930, y2: 1030),
-      FenceSegment(x1: 1105, y1: 1030, x2: 1295, y2: 1030),
-    ]);
-
-    // === POND LILY PADS ===
-    pondLilies.addAll(const [
-      PondLily(
-        x: 1385,
-        y: 855,
-        radius: 22,
-        angle: 0.4,
-        hasLotus: true,
-        phase: 0.0,
-      ),
-      PondLily(
-        x: 1418,
-        y: 922,
-        radius: 16,
-        angle: 2.1,
-        hasLotus: false,
-        phase: 1.2,
-      ),
-      PondLily(
-        x: 1565,
-        y: 842,
-        radius: 20,
-        angle: 1.0,
-        hasLotus: true,
-        phase: 2.4,
-      ),
-      PondLily(
-        x: 1612,
-        y: 905,
-        radius: 18,
-        angle: 3.3,
-        hasLotus: false,
-        phase: 3.7,
-      ),
-      PondLily(
-        x: 1475,
-        y: 965,
-        radius: 19,
-        angle: 5.0,
-        hasLotus: true,
-        phase: 4.5,
-      ),
-      PondLily(
-        x: 1525,
-        y: 818,
-        radius: 15,
-        angle: 0.8,
-        hasLotus: false,
-        phase: 5.1,
-      ),
-    ]);
-
-    // === WILDFLOWERS & SWAYING GRASS TUFTS ===
-    const flowerPalette = [
-      Color(0xFFFFF8D6), // Daisy cream
-      Color(0xFFFFDE4D), // Buttercup yellow
-      Color(0xFFFF88AA), // Wild rose pink
-      Color(0xFF9AD9FF), // Forget-me-not blue
-      Color(0xFFE7B8FF), // Lavender
-    ];
-    for (var i = 0; i < 160; i++) {
-      final gx = 120 + _rng.nextDouble() * (FarmWorldConfig.worldWidth - 240);
-      final gy = 140 + _rng.nextDouble() * (FarmWorldConfig.worldHeight - 260);
-      if (isInsidePond(gx, gy, margin: 28)) continue;
-      final hasFlower = _rng.nextDouble() < 0.44;
-      grassTufts.add(
-        GrassTuft(
-          x: gx,
-          y: gy,
-          scale: 0.72 + _rng.nextDouble() * 0.55,
-          phase: _rng.nextDouble() * math.pi * 2,
-          hasFlower: hasFlower,
-          flowerColor: flowerPalette[_rng.nextInt(flowerPalette.length)],
-        ),
-      );
-    }
 
     // === BUTTERFLIES ===
     const butterflyColors = [
@@ -478,8 +408,8 @@ class FarmWorld {
       Color(0xFFFFB74D),
       Color(0xFFF3E5F5),
     ];
-    for (var i = 0; i < 9; i++) {
-      final bx = 460 + _rng.nextDouble() * 1300;
+    for (var i = 0; i < 8; i++) {
+      final bx = 480 + _rng.nextDouble() * 1240;
       final by = 420 + _rng.nextDouble() * 680;
       butterflies.add(
         Butterfly(
@@ -496,15 +426,15 @@ class FarmWorld {
     }
 
     // === SOFT DRIFTING CLOUD SHADOWS ===
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < 4; i++) {
       clouds.add(
         CloudShadow(
           x: _rng.nextDouble() * FarmWorldConfig.worldWidth,
-          y: 180 + i * 260 + _rng.nextDouble() * 80,
-          rx: 210 + _rng.nextDouble() * 140,
-          ry: 85 + _rng.nextDouble() * 50,
+          y: 220 + i * 290 + _rng.nextDouble() * 60,
+          rx: 220 + _rng.nextDouble() * 140,
+          ry: 90 + _rng.nextDouble() * 50,
           speed: 14 + _rng.nextDouble() * 12,
-          alpha: 0.055 + _rng.nextDouble() * 0.035,
+          alpha: 0.048 + _rng.nextDouble() * 0.028,
         ),
       );
     }
@@ -514,7 +444,7 @@ class FarmWorld {
       birds.add(
         SongBird(
           x: _rng.nextDouble() * FarmWorldConfig.worldWidth,
-          y: 190 + _rng.nextDouble() * 520,
+          y: 200 + _rng.nextDouble() * 520,
           speed: 44 + _rng.nextDouble() * 28,
           flapPhase: _rng.nextDouble() * math.pi * 2,
           scale: 0.72 + _rng.nextDouble() * 0.4,
@@ -522,8 +452,7 @@ class FarmWorld {
       );
     }
 
-    // Initial floating golden pollen
-    for (var i = 0; i < 24; i++) {
+    for (var i = 0; i < 20; i++) {
       _spawnPollen(randomPos: true);
     }
   }
@@ -537,7 +466,7 @@ class FarmWorld {
   void recenterCamera() {
     targetCamX = farmer.x;
     targetCamY = farmer.y - 30;
-    targetZoom = 1.0;
+    targetZoom = 0.96;
   }
 
   void cycleMood() {
@@ -554,14 +483,12 @@ class FarmWorld {
     final safeDt = dt.clamp(0.0, 0.05);
     time += safeDt;
 
-    // Gentle living showcase pan on the title screen
     if (isTitleScreen) {
-      targetCamX = 1120 + math.sin(time * 0.22) * 145;
-      targetCamY = 675 + math.cos(time * 0.18) * 58;
-      targetZoom = 0.96 + math.sin(time * 0.15) * 0.04;
+      targetCamX = 1135 + math.sin(time * 0.22) * 140;
+      targetCamY = 690 + math.cos(time * 0.18) * 52;
+      targetZoom = 0.92 + math.sin(time * 0.15) * 0.04;
     }
 
-    // Clamp & smooth camera
     final clampedTarget = _clampCamera(
       targetCamX,
       targetCamY,
@@ -575,13 +502,11 @@ class FarmWorld {
     camY += (targetCamY - camY) * lerpFactor;
     zoom += (targetZoom - zoom) * lerpFactor;
 
-    // Update label timer
     if (inspectedTimer > 0) {
       inspectedTimer = math.max(0.0, inspectedTimer - safeDt);
-      if (inspectedTimer == 0) inspectedLabel = null;
+      if (inspectedTimer == 0.0) inspectedLabel = null;
     }
 
-    // Update prop bounce timers
     for (final p in props) {
       if (p.bounceTime > 0) {
         p.bounceTime = math.max(0.0, p.bounceTime - safeDt * 2.1);
@@ -617,7 +542,6 @@ class FarmWorld {
     final clamped = _clampCamera(targetCamX, targetCamY, targetZoom, viewport);
     targetCamX = clamped.dx;
     targetCamY = clamped.dy;
-    // Direct responsive follow during drag
     camX += (targetCamX - camX) * 0.6;
     camY += (targetCamY - camY) * 0.6;
   }
@@ -630,11 +554,9 @@ class FarmWorld {
     targetCamY = clamped.dy;
   }
 
-  /// Handles player tap in world coordinates: checks props, pond, or walks farmer!
   void handleWorldTap(Offset worldPos) {
     if (isTitleScreen) return;
 
-    // 1. Check pond tap
     if (isInsidePond(worldPos.dx, worldPos.dy, margin: 4)) {
       _spawnWaterSplash(worldPos.dx, worldPos.dy);
       FarmAudio.instance.playSfx(
@@ -647,12 +569,10 @@ class FarmWorld {
       return;
     }
 
-    // 2. Check interactive props (front-most first by sortY)
     WorldProp? bestProp;
     double bestDist = double.infinity;
     for (final p in props) {
-      if (!p.isInteractive) continue;
-      // Offset hit center slightly upward for tall trees & buildings
+      if (!p.isInteractive || p.type == WorldPropType.pond) continue;
       final hitCenterY = switch (p.type) {
         WorldPropType.appleTree ||
         WorldPropType.orangeTree ||
@@ -660,7 +580,8 @@ class FarmWorld {
         WorldPropType.farmhouse => p.y - 80,
         WorldPropType.redBarn => p.y - 72,
         WorldPropType.stoneWell => p.y - 42,
-        _ => p.y - 18,
+        WorldPropType.lanternPost => p.y - 38,
+        _ => p.y - 20,
       };
       final d = (Offset(worldPos.dx - p.x, worldPos.dy - hitCenterY)).distance;
       if (d <= p.hitRadius && d < bestDist) {
@@ -674,10 +595,9 @@ class FarmWorld {
       return;
     }
 
-    // 3. Otherwise walk the smiling farmer there!
     final tx = worldPos.dx.clamp(140.0, FarmWorldConfig.worldWidth - 140.0);
     final ty = worldPos.dy.clamp(220.0, FarmWorldConfig.worldHeight - 130.0);
-    if (!isInsidePond(tx, ty, margin: 20)) {
+    if (!isInsidePond(tx, ty, margin: 22)) {
       farmer.targetX = tx;
       farmer.targetY = ty;
       farmer.facingRight = tx >= farmer.x;
@@ -763,7 +683,6 @@ class FarmWorld {
         break;
       case WorldPropType.farmhouse:
       case WorldPropType.redBarn:
-      case WorldPropType.woodenSign:
         FarmAudio.instance.playSfx('sfx_bell_chime', volume: 0.65);
         _spawnSparkles(p.x, p.y - 95, 10);
         break;
@@ -796,7 +715,6 @@ class FarmWorld {
         break;
     }
 
-    // Farmer smiles and does a cute tiny hop when player interacts!
     farmer.happyJump = 1.0;
     farmer.facingRight = p.x >= farmer.x;
   }
@@ -808,14 +726,14 @@ class FarmWorld {
 
     if (dist > 6.0) {
       farmer.isMoving = true;
-      const speed = 158.0;
+      const speed = 160.0;
       final step = math.min(dist, speed * dt);
       final nx = dx / dist;
       final ny = dy / dist;
       final nextX = farmer.x + nx * step;
       final nextY = farmer.y + ny * step;
 
-      if (!isInsidePond(nextX, nextY, margin: 18)) {
+      if (!isInsidePond(nextX, nextY, margin: 22)) {
         farmer.x = nextX;
         farmer.y = nextY;
       } else {
@@ -826,7 +744,6 @@ class FarmWorld {
       if (nx.abs() > 0.08) farmer.facingRight = nx > 0;
       farmer.walkCycle += dt * 11.5;
 
-      // Subtle grass footsteps + dust puffs
       farmer.stepSoundTimer -= dt;
       if (farmer.stepSoundTimer <= 0) {
         farmer.stepSoundTimer = 0.28;
@@ -864,7 +781,6 @@ class FarmWorld {
       farmer.happyJump = math.max(0.0, farmer.happyJump - dt * 2.8);
     }
 
-    // Natural eye blinking
     farmer.blinkTimer -= dt;
     if (farmer.blinkTimer <= 0) {
       if (farmer.isBlinking) {
@@ -878,20 +794,19 @@ class FarmWorld {
   }
 
   void _updateAmbience(double dt) {
-    // Farmhouse chimney smoke puffs
     _smokeTimer -= dt;
     if (_smokeTimer <= 0) {
-      _smokeTimer = 0.58;
+      _smokeTimer = 0.62;
       particles.add(
         Particle(
           kind: ParticleKind.smoke,
-          x: 904,
-          y: 416,
+          x: 922,
+          y: 256,
           vx: 14 + _rng.nextDouble() * 10,
-          vy: -26 - _rng.nextDouble() * 12,
-          life: 2.8,
-          maxLife: 2.8,
-          size: 11,
+          vy: -24 - _rng.nextDouble() * 10,
+          life: 2.6,
+          maxLife: 2.6,
+          size: 10,
           color: mood == LightingMood.cozyDusk
               ? const Color(0xFFD8D0E4)
               : const Color(0xFFFFFDF8),
@@ -899,20 +814,18 @@ class FarmWorld {
       );
     }
 
-    // Gentle sunlit pollen motes
     _pollenTimer -= dt;
-    if (_pollenTimer <= 0 && particles.length < 130) {
-      _pollenTimer = 0.42;
+    if (_pollenTimer <= 0 && particles.length < 120) {
+      _pollenTimer = 0.45;
       _spawnPollen(randomPos: false);
     }
 
-    // Ambient pond shimmer ripples
     _rippleTimer -= dt;
     if (_rippleTimer <= 0) {
-      _rippleTimer = 0.95;
-      final rx = FarmWorldConfig.pondX + (_rng.nextDouble() - 0.5) * 280;
-      final ry = FarmWorldConfig.pondY + (_rng.nextDouble() - 0.5) * 140;
-      if (isInsidePond(rx, ry, margin: -24)) {
+      _rippleTimer = 1.05;
+      final rx = FarmWorldConfig.pondX + (_rng.nextDouble() - 0.5) * 240;
+      final ry = FarmWorldConfig.pondY + (_rng.nextDouble() - 0.5) * 120;
+      if (isInsidePond(rx, ry, margin: -30)) {
         particles.add(
           Particle(
             kind: ParticleKind.ripple,
@@ -929,7 +842,6 @@ class FarmWorld {
       }
     }
 
-    // Butterflies
     for (final b in butterflies) {
       b.phase += dt * b.speed;
       final nx =
@@ -940,7 +852,6 @@ class FarmWorld {
       b.y = ny;
     }
 
-    // Cloud shadows
     for (final c in clouds) {
       c.x += c.speed * dt;
       if (c.x - c.rx > FarmWorldConfig.worldWidth + 120) {
@@ -948,7 +859,6 @@ class FarmWorld {
       }
     }
 
-    // Songbirds
     for (final bd in birds) {
       bd.x += bd.speed * dt;
       bd.y += math.sin(time * 0.9 + bd.flapPhase) * 6 * dt;
@@ -985,14 +895,14 @@ class FarmWorld {
           p.vy += 260 * dt;
           break;
         case ParticleKind.smoke:
-          p.size += 11 * dt;
+          p.size += 10 * dt;
           p.vx += 4 * dt;
           break;
         case ParticleKind.ripple:
-          p.size += 26 * dt;
+          p.size += 24 * dt;
           break;
         case ParticleKind.tapRing:
-          p.size += 68 * dt;
+          p.size += 64 * dt;
           break;
         case ParticleKind.pollen:
           p.x += math.sin(time * 0.9 + p.rotation) * 14 * dt;
@@ -1019,7 +929,7 @@ class FarmWorld {
         maxLife: 13,
         size: 2.2 + _rng.nextDouble() * 2.2,
         color: mood == LightingMood.cozyDusk
-            ? const Color(0xFFFFEE88) // firefly glow!
+            ? const Color(0xFFFFEE88)
             : const Color(0xFFFFF8D6),
         rotation: _rng.nextDouble() * 6.28,
       ),

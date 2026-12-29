@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -7,7 +8,8 @@ import 'farm_assets.dart';
 import 'farm_world.dart';
 import 'world_models.dart';
 
-/// Hardware-accelerated painterly 2D farm renderer inspired by Green Farm 3.
+/// Hardware-accelerated v0.2.0 painterly 2D farm renderer using seamless textured
+/// meadow grass, golden dirt ImageShader paths, and all hand-crafted sprites.
 class FarmPainter extends CustomPainter {
   FarmPainter({
     required this.world,
@@ -19,16 +21,23 @@ class FarmPainter extends CustomPainter {
   final FarmAssets assets;
   final Listenable repaintTick;
 
-  // Cached static terrain picture so every frame flies at 60–120 FPS.
   static ui.Picture? _terrainCache;
-  static const Color _ink = Color(0xFF4A2E1B);
+  static const Color _ink = Color(0xFF442816);
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
 
-    // 1. Lush sky/valley edge backdrop behind camera bounds
-    _paintOuterBackdrop(canvas, size);
+    // 1. Lush outer backdrop
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(0, size.height),
+          const [Color(0xFF6FB949), Color(0xFF4C8E32)],
+        ),
+    );
 
     // 2. Transform into world space
     canvas.save();
@@ -36,17 +45,14 @@ class FarmPainter extends CustomPainter {
     canvas.scale(world.zoom, world.zoom);
     canvas.translate(-world.camX, -world.camY);
 
-    // 3. Cached sunlit meadow hills, dirt paths, cobblestone & shoreline base
+    // 3. Cached seamless meadow grass + textured dirt paths + courtyard stones
     _terrainCache ??= _buildTerrainPicture();
     canvas.drawPicture(_terrainCache!);
 
-    // 4. Animated crystal-blue pond water, sparkles, lily pads & dock
-    _paintPondAnimated(canvas);
+    // 4. Organic painted pond sprite + animated diamond water sparkles & ripples
+    _paintPondWithLiveWater(canvas);
 
-    // 5. Swaying wildflowers & grass tufts
-    _paintGrassAndWildflowers(canvas);
-
-    // 6. Ground-level starter tilled garden plots & tap rings
+    // 5. Isometric raised wooden tilled garden beds & ground ripples/tap rings
     for (final p in world.props) {
       if (p.type == WorldPropType.gardenPlot) {
         _paintGardenPlot(canvas, p);
@@ -54,10 +60,10 @@ class FarmPainter extends CustomPainter {
     }
     _paintGroundParticles(canvas);
 
-    // 7. Y-sorted living scene (buildings, orchards, fences, farmer, props!)
+    // 6. Y-sorted living scene (buildings, orchards, fences, farmer, props!)
     _paintDepthSortedWorld(canvas);
 
-    // 8. Above-ground ambience (butterflies, sparkles, smoke, leaves, birds)
+    // 7. Above-ground ambience
     _paintParticlesAbove(canvas);
     _paintButterflies(canvas);
     _paintCloudShadows(canvas);
@@ -65,17 +71,8 @@ class FarmPainter extends CustomPainter {
 
     canvas.restore();
 
-    // 9. Screen-space atmospheric sunbeams & dynamic lighting mood wash
+    // 8. Atmospheric golden sunbeams & dynamic lighting mood wash
     _paintLightingAtmosphere(canvas, size);
-  }
-
-  void _paintOuterBackdrop(Canvas canvas, Size size) {
-    final bgPaint = Paint()
-      ..shader = ui.Gradient.linear(Offset.zero, Offset(0, size.height), const [
-        Color(0xFF6FB949),
-        Color(0xFF4C8E32),
-      ]);
-    canvas.drawRect(Offset.zero & size, bgPaint);
   }
 
   ui.Picture _buildTerrainPicture() {
@@ -83,149 +80,176 @@ class FarmPainter extends CustomPainter {
     final c = Canvas(recorder);
     const w = FarmWorldConfig.worldWidth;
     const h = FarmWorldConfig.worldHeight;
+    final identity = Float64List.fromList([
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+    ]);
 
-    // Base rich sunlit meadow gradient
-    final meadowPaint = Paint()
-      ..shader = ui.Gradient.radial(
-        const Offset(1020, 620),
-        1350,
-        const [
-          Color(0xFF8ED34E), // sunlit lime-emerald center
-          Color(0xFF6EB73F), // classic lush farm green
-          Color(0xFF4E9134), // deep verdant meadow edge
-        ],
-        const [0.0, 0.56, 1.0],
-      );
-    c.drawRect(const Rect.fromLTWH(0, 0, w, h), meadowPaint);
+    // Seamless painted meadow grass base using GPU ImageShader!
+    final grassShader = ui.ImageShader(
+      assets.tileGrass,
+      TileMode.repeated,
+      TileMode.repeated,
+      identity,
+    );
+    c.drawRect(const Rect.fromLTWH(0, 0, w, h), Paint()..shader = grassShader);
 
-    // Soft organic rolling hill contour patches for painterly richness
-    final hills = <(Offset, double, double, Color)>[
-      (const Offset(440, 440), 390, 220, const Color(0x33B8F060)),
-      (const Offset(1520, 420), 420, 210, const Color(0x28B6EC5B)),
-      (const Offset(1040, 1080), 540, 240, const Color(0x25A6E154)),
-      (const Offset(1900, 960), 380, 240, const Color(0x223E7D28)),
-      (const Offset(260, 980), 360, 240, const Color(0x263E7D28)),
-      (const Offset(960, 610), 290, 160, const Color(0x2EE3FF7A)),
-      (const Offset(1380, 740), 260, 150, const Color(0x203D822A)),
-    ];
-    for (final (center, rx, ry, col) in hills) {
-      c.drawOval(
-        Rect.fromCenter(center: center, width: rx * 2, height: ry * 2),
+    // Warm sunlit contour lighting wash over the seamless meadow
+    c.drawRect(
+      const Rect.fromLTWH(0, 0, w, h),
+      Paint()
+        ..shader = ui.Gradient.radial(
+          const Offset(1040, 620),
+          1280,
+          const [Color(0x28EEFF88), Color(0x00000000), Color(0x3624511B)],
+          const [0.0, 0.56, 1.0],
+        ),
+    );
+
+    // Textured golden packed-dirt pathways using GPU ImageShader!
+    final dirtShader = ui.ImageShader(
+      assets.tileDirt,
+      TileMode.repeated,
+      TileMode.repeated,
+      identity,
+    );
+
+    void drawTexturedPath(Path p, double width) {
+      // Soft mossy edge shadow blending into grass
+      c.drawPath(
+        p,
         Paint()
-          ..color = col
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 42),
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = width + 22
+          ..color = const Color(0x46345E1C)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+      );
+      // Warm earthy outer lip
+      c.drawPath(
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = width + 10
+          ..color = const Color(0xFF9F7A47),
+      );
+      // Textured sunlit golden dirt surface!
+      c.drawPath(
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = width
+          ..shader = dirtShader,
       );
     }
 
-    // Subtle painterly sunlit stripe texture across meadow (Green Farm 3 charm!)
-    final stripePaint = Paint()..color = const Color(0x0EFFFFFF);
-    for (var i = -4; i < 16; i++) {
-      final path = Path()
-        ..moveTo(i * 190.0, 0)
-        ..lineTo(i * 190.0 + 78, 0)
-        ..lineTo(i * 190.0 - 110, h)
-        ..lineTo(i * 190.0 - 188, h)
-        ..close();
-      c.drawPath(path, stripePaint);
-    }
+    // Clean, graceful isometric Green Farm 3 path network!
+    final farmhouseToBarn = Path()
+      ..moveTo(935, 610)
+      ..quadraticBezierTo(1065, 675, 1180, 690)
+      ..quadraticBezierTo(1325, 700, 1435, 610)
+      ..quadraticBezierTo(1485, 565, 1495, 535);
 
-    // === WARM GOLDEN DIRT & COBBLESTONE PATHWAYS ===
-    void drawPathStroke(Path p, double width, Color col, {double blur = 0}) {
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = width
-        ..color = col;
-      if (blur > 0) paint.maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
-      c.drawPath(p, paint);
-    }
+    final southEntrance = Path()
+      ..moveTo(1070, 685)
+      ..quadraticBezierTo(1040, 865, 1020, 1030)
+      ..quadraticBezierTo(1010, 1210, 1015, 1460);
 
-    final mainLane = Path()
-      ..moveTo(915, 625)
-      ..quadraticBezierTo(1065, 695, 1185, 705)
-      ..quadraticBezierTo(1325, 710, 1445, 610)
-      ..quadraticBezierTo(1505, 565, 1495, 520);
+    final toGarden = Path()
+      ..moveTo(1070, 685)
+      ..quadraticBezierTo(945, 710, 880, 775)
+      ..quadraticBezierTo(790, 865, 755, 935);
 
-    final southLane = Path()
-      ..moveTo(1065, 690)
-      ..quadraticBezierTo(1055, 815, 1020, 915)
-      ..quadraticBezierTo(985, 1015, 1025, 1140)
-      ..quadraticBezierTo(1050, 1260, 1065, 1420);
+    final toPondDock = Path()
+      ..moveTo(1180, 690)
+      ..quadraticBezierTo(1235, 775, 1295, 865)
+      ..quadraticBezierTo(1325, 905, 1345, 915);
 
-    final gardenLane = Path()
-      ..moveTo(1055, 735)
-      ..quadraticBezierTo(960, 745, 920, 785)
-      ..quadraticBezierTo(845, 865, 835, 955);
+    final toWestOrchard = Path()
+      ..moveTo(935, 610)
+      ..quadraticBezierTo(770, 585, 620, 635)
+      ..quadraticBezierTo(510, 670, 445, 705);
 
-    final pondPath = Path()
-      ..moveTo(1185, 705)
-      ..quadraticBezierTo(1265, 775, 1310, 845);
+    drawTexturedPath(farmhouseToBarn, 56);
+    drawTexturedPath(southEntrance, 58);
+    drawTexturedPath(toGarden, 44);
+    drawTexturedPath(toPondDock, 44);
+    drawTexturedPath(toWestOrchard, 44);
 
-    final orchardPath = Path()
-      ..moveTo(915, 625)
-      ..quadraticBezierTo(735, 595, 550, 620)
-      ..quadraticBezierTo(445, 635, 395, 695);
-
-    for (final p in [mainLane, southLane, gardenLane, pondPath, orchardPath]) {
-      // Soft mossy shadow rim
-      drawPathStroke(p, 78, const Color(0x403D6B22), blur: 6);
-      // Warm sandy border
-      drawPathStroke(p, 64, const Color(0xFFB58C52));
-      // Golden packed-dirt fill
-      drawPathStroke(p, 52, const Color(0xFFDAB77B));
-      // Sunlit center highlight
-      drawPathStroke(p, 30, const Color(0xFFE7CA94));
-    }
-
-    // Courtyard plaza around farmhouse steps & well
-    c.drawOval(
-      Rect.fromCenter(center: const Offset(1045, 675), width: 320, height: 150),
-      Paint()..color = const Color(0xFFB88E54),
+    // Textured courtyard apron right in front of the farmhouse steps
+    final courtyard = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: const Offset(1045, 650), width: 250, height: 118),
+      const Radius.circular(56),
     );
-    c.drawOval(
-      Rect.fromCenter(center: const Offset(1045, 675), width: 298, height: 132),
-      Paint()..color = const Color(0xFFDDBB80),
+    c.drawRRect(
+      courtyard.inflate(8),
+      Paint()
+        ..color = const Color(0x40345E1C)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
     );
-    c.drawOval(
-      Rect.fromCenter(center: const Offset(1045, 672), width: 225, height: 92),
-      Paint()..color = const Color(0xFFE9CE98),
-    );
+    c.drawRRect(courtyard.inflate(4), Paint()..color = const Color(0xFF9E7945));
+    c.drawRRect(courtyard, Paint()..shader = dirtShader);
 
-    // Charming painted flagstones along paths & courtyard
-    final stoneRng = math.Random(77);
-    final stoneCoords = <Offset>[
-      const Offset(955, 648),
-      const Offset(995, 668),
-      const Offset(1045, 675),
-      const Offset(1092, 682),
-      const Offset(1138, 692),
-      const Offset(1062, 745),
-      const Offset(1048, 795),
-      const Offset(1030, 845),
-      const Offset(1015, 895),
-      const Offset(1235, 745),
-      const Offset(1272, 790),
-      const Offset(1325, 665),
-      const Offset(1385, 625),
-      const Offset(1432, 588),
-      const Offset(830, 610),
-      const Offset(755, 604),
-      const Offset(675, 606),
+    // Hand-painted rounded flagstones leading between doors, well, and pond dock
+    final stoneRng = math.Random(91);
+    const stones = <Offset>[
+      Offset(935, 628),
+      Offset(980, 646),
+      Offset(1028, 654),
+      Offset(1078, 662),
+      Offset(1128, 672),
+      Offset(1058, 725),
+      Offset(1046, 780),
+      Offset(1036, 835),
+      Offset(1028, 892),
+      Offset(1022, 952),
+      Offset(1218, 738),
+      Offset(1254, 788),
+      Offset(1292, 842),
+      Offset(1322, 888),
+      Offset(1335, 670),
+      Offset(1390, 635),
+      Offset(1438, 598),
+      Offset(840, 608),
+      Offset(770, 606),
+      Offset(700, 616),
     ];
-    for (final s in stoneCoords) {
-      final rw = 24 + stoneRng.nextDouble() * 14;
-      final rh = 13 + stoneRng.nextDouble() * 7;
+    for (final s in stones) {
+      final rw = 26 + stoneRng.nextDouble() * 14;
+      final rh = 14 + stoneRng.nextDouble() * 6;
       c.drawOval(
-        Rect.fromCenter(center: s.translate(0, 2), width: rw, height: rh),
-        Paint()..color = const Color(0x456B5030),
+        Rect.fromCenter(
+          center: s.translate(0, 3),
+          width: rw + 2,
+          height: rh + 2,
+        ),
+        Paint()..color = const Color(0x52523B20),
       );
       c.drawOval(
         Rect.fromCenter(center: s, width: rw, height: rh),
         Paint()
           ..color = stoneRng.nextBool()
-              ? const Color(0xFFC5BEB0)
-              : const Color(0xFFB5AE9E),
+              ? const Color(0xFFBFB6A4)
+              : const Color(0xFFB1A895),
       );
       c.drawOval(
         Rect.fromCenter(
@@ -233,413 +257,87 @@ class FarmPainter extends CustomPainter {
           width: rw * 0.68,
           height: rh * 0.56,
         ),
-        Paint()..color = const Color(0xFFE4DEC8),
+        Paint()..color = const Color(0xFFE7E0CD),
       );
     }
 
-    // Scattered warm pebbles along path edges
-    for (var i = 0; i < 65; i++) {
-      final px = 420 + stoneRng.nextDouble() * 1240;
-      final py = 540 + stoneRng.nextDouble() * 440;
-      c.drawOval(
-        Rect.fromCenter(
-          center: Offset(px, py),
-          width: 6 + stoneRng.nextDouble() * 5,
-          height: 4 + stoneRng.nextDouble() * 3,
-        ),
-        Paint()..color = const Color(0x88A98552),
-      );
-    }
-
-    // Soft grassy border shadows around pond before water draws
-    const pc = Offset(FarmWorldConfig.pondX, FarmWorldConfig.pondY);
+    // Soft dappled grass shadow pad beneath the farmhouse terrace & barn apron
     c.drawOval(
-      Rect.fromCenter(
-        center: pc,
-        width: FarmWorldConfig.pondRx * 2 + 44,
-        height: FarmWorldConfig.pondRy * 2 + 34,
-      ),
+      Rect.fromCenter(center: const Offset(935, 520), width: 320, height: 155),
       Paint()
-        ..color = const Color(0x4D2F5E1E)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
-    );
-    // Warm pebble & sand bank
-    c.drawOval(
-      Rect.fromCenter(
-        center: pc,
-        width: FarmWorldConfig.pondRx * 2 + 24,
-        height: FarmWorldConfig.pondRy * 2 + 18,
-      ),
-      Paint()..color = const Color(0xFFC9AA72),
+        ..color = const Color(0x28355E1C)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
     );
     c.drawOval(
-      Rect.fromCenter(
-        center: pc,
-        width: FarmWorldConfig.pondRx * 2 + 12,
-        height: FarmWorldConfig.pondRy * 2 + 8,
-      ),
-      Paint()..color = const Color(0xFFE6CFA0),
+      Rect.fromCenter(center: const Offset(1475, 495), width: 300, height: 145),
+      Paint()
+        ..color = const Color(0x28355E1C)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
     );
-
-    // Smooth bank boulders around the pond
-    final rocks = <(double, double, double, double)>[
-      (1312, 818, 28, 19),
-      (1340, 804, 18, 13),
-      (1670, 822, 30, 20),
-      (1696, 845, 20, 14),
-      (1638, 995, 26, 17),
-      (1362, 982, 24, 16),
-      (1522, 756, 22, 15),
-    ];
-    for (final (rx, ry, rw, rh) in rocks) {
-      c.drawOval(
-        Rect.fromCenter(center: Offset(rx, ry + 3), width: rw, height: rh),
-        Paint()..color = const Color(0x55364B22),
-      );
-      c.drawOval(
-        Rect.fromCenter(center: Offset(rx, ry), width: rw, height: rh),
-        Paint()..color = const Color(0xFF909691),
-      );
-      c.drawOval(
-        Rect.fromCenter(
-          center: Offset(rx - rw * 0.14, ry - rh * 0.18),
-          width: rw * 0.65,
-          height: rh * 0.55,
-        ),
-        Paint()..color = const Color(0xFFBFC7C0),
-      );
-    }
 
     return recorder.endRecording();
   }
 
-  void _paintPondAnimated(Canvas canvas) {
-    const pc = Offset(FarmWorldConfig.pondX, FarmWorldConfig.pondY);
-    final rect = Rect.fromCenter(
-      center: pc,
-      width: FarmWorldConfig.pondRx * 2,
-      height: FarmWorldConfig.pondRy * 2,
+  void _paintPondWithLiveWater(Canvas canvas) {
+    final img = assets.pond;
+    const scale = 0.72;
+    final drawW = img.width * scale;
+    final drawH = img.height * scale;
+    final dst = Rect.fromCenter(
+      center: const Offset(FarmWorldConfig.pondX, FarmWorldConfig.pondY),
+      width: drawW,
+      height: drawH,
+    );
+    final src = Rect.fromLTWH(
+      0,
+      0,
+      img.width.toDouble(),
+      img.height.toDouble(),
+    );
+    canvas.drawImageRect(
+      img,
+      src,
+      dst,
+      Paint()..filterQuality = FilterQuality.medium,
     );
 
-    // Deep-to-shallow sparkling turquoise water gradient
-    final waterPaint = Paint()
-      ..shader = ui.Gradient.radial(
-        const Offset(FarmWorldConfig.pondX - 35, FarmWorldConfig.pondY - 22),
-        FarmWorldConfig.pondRx * 1.12,
-        const [
-          Color(0xFF63DCFF),
-          Color(0xFF28B1DF),
-          Color(0xFF1A84B8),
-          Color(0xFF156995),
-        ],
-        const [0.0, 0.45, 0.80, 1.0],
-      );
-    canvas.drawOval(rect, waterPaint);
-
-    // Clip animated wave highlights strictly inside pond
-    canvas.save();
-    canvas.clipPath(Path()..addOval(rect));
-
-    // Gentle sunlit caustic shimmer bands
-    final shimmerPaint = Paint()
-      ..color = const Color(0x28FFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 9; i++) {
-      final t = world.time * 1.1 + i * 0.9;
-      final sx = pc.dx - 165 + (i % 3) * 145 + math.sin(t) * 18;
-      final sy = pc.dy - 78 + (i ~/ 3) * 70 + math.cos(t * 0.8) * 6;
-      canvas.drawLine(Offset(sx - 20, sy), Offset(sx + 20, sy), shimmerPaint);
-    }
-
-    // Diamond sun sparkles dancing on the pond
+    // Animated diamond sun sparkles dancing on the crystal pond surface
     for (var i = 0; i < 6; i++) {
-      final pulse = math.sin(world.time * 2.8 + i * 1.7);
+      final pulse = math.sin(world.time * 2.5 + i * 1.6);
       if (pulse > 0.35) {
-        final s = (pulse - 0.35) * 9.0;
-        final sx = pc.dx - 130 + (i * 58) % 260;
-        final sy = pc.dy - 55 + ((i * 73) % 110);
+        final s = (pulse - 0.35) * 9.5;
+        final sx = FarmWorldConfig.pondX - 105 + ((i * 54) % 230);
+        final sy = FarmWorldConfig.pondY - 48 + ((i * 67) % 105);
         _drawSparkleStar(canvas, Offset(sx, sy), s, const Color(0xDDFFFFFF));
-      }
-    }
-
-    // Soft shoreline foam edge
-    canvas.drawOval(
-      rect.deflate(6),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.0
-        ..color = const Color(0x38DDF9FF),
-    );
-    canvas.restore();
-
-    // Charming wooden pier extending onto the west shore
-    _paintWoodenDock(canvas, const Offset(1292, 856));
-
-    // Pond lily pads & pink lotus blossoms
-    for (final lily in world.pondLilies) {
-      final bob = math.sin(world.time * 1.8 + lily.phase) * 2.2;
-      final lx = lily.x;
-      final ly = lily.y + bob;
-      canvas.save();
-      canvas.translate(lx, ly);
-      canvas.rotate(
-        lily.angle + math.sin(world.time * 0.6 + lily.phase) * 0.05,
-      );
-      // Water shadow
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: const Offset(0, 3),
-          width: lily.radius * 2,
-          height: lily.radius * 1.4,
-        ),
-        Paint()..color = const Color(0x450E4F6B),
-      );
-      // Notched emerald leaf
-      final padPath = Path()
-        ..moveTo(0, 0)
-        ..arcTo(
-          Rect.fromCenter(
-            center: Offset.zero,
-            width: lily.radius * 2,
-            height: lily.radius * 1.38,
-          ),
-          0.3,
-          math.pi * 2 - 0.65,
-          false,
-        )
-        ..close();
-      canvas.drawPath(padPath, Paint()..color = const Color(0xFF4CA844));
-      canvas.drawPath(
-        padPath,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..color = const Color(0xFF2E6F2B),
-      );
-      if (lily.hasLotus) {
-        // Pink blooming lotus flower
-        for (var p = 0; p < 6; p++) {
-          final a = (p / 6) * math.pi * 2;
-          canvas.drawOval(
-            Rect.fromCenter(
-              center: Offset(math.cos(a) * 5, math.sin(a) * 3.5 - 2),
-              width: 8,
-              height: 5.5,
-            ),
-            Paint()
-              ..color = p.isEven
-                  ? const Color(0xFFFFA6C9)
-                  : const Color(0xFFFFCFE2),
-          );
-        }
-        canvas.drawCircle(
-          const Offset(0, -2),
-          3.2,
-          Paint()..color = const Color(0xFFFFD54F),
-        );
-      }
-      canvas.restore();
-    }
-
-    // Gentle swaying reeds on the pond edge
-    final reedClusters = <Offset>[
-      const Offset(1322, 956),
-      const Offset(1648, 800),
-      const Offset(1668, 960),
-    ];
-    for (final rc in reedClusters) {
-      for (var i = -2; i <= 2; i++) {
-        final sway = math.sin(world.time * 2.1 + i + rc.dx * 0.02) * 5.0;
-        final x0 = rc.dx + i * 7;
-        final y0 = rc.dy + (i.abs() * 2);
-        final path = Path()
-          ..moveTo(x0, y0)
-          ..quadraticBezierTo(x0 + sway * 0.5, y0 - 20, x0 + sway, y0 - 38);
-        canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3.2
-            ..strokeCap = StrokeCap.round
-            ..color = const Color(0xFF47822E),
-        );
-        if (i.isEven) {
-          canvas.drawOval(
-            Rect.fromCenter(
-              center: Offset(x0 + sway, y0 - 34),
-              width: 6,
-              height: 14,
-            ),
-            Paint()..color = const Color(0xFF6E4323),
-          );
-        }
-      }
-    }
-  }
-
-  void _paintWoodenDock(Canvas canvas, Offset start) {
-    canvas.save();
-    canvas.translate(start.dx, start.dy);
-    // Support posts in water
-    for (final py in [16.0, -16.0]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(56, py - 8, 10, 26),
-          const Radius.circular(3),
-        ),
-        Paint()..color = const Color(0xFF6D4525),
-      );
-    }
-    // Dock shadow
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-12, -16, 86, 42),
-        const Radius.circular(4),
-      ),
-      Paint()..color = const Color(0x450F4A66),
-    );
-    // Warm planks
-    for (var i = 0; i < 6; i++) {
-      final px = -12 + i * 14.0;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(px, -22, 12.5, 42),
-          const Radius.circular(2.5),
-        ),
-        Paint()
-          ..color = i.isEven
-              ? const Color(0xFFB57B45)
-              : const Color(0xFFA76E3B),
-      );
-      canvas.drawLine(
-        Offset(px + 2, -20),
-        Offset(px + 2, 18),
-        Paint()
-          ..color = const Color(0x33FFE0B2)
-          ..strokeWidth = 1.5,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(px, -22, 12.5, 42),
-          const Radius.circular(2.5),
-        ),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.3
-          ..color = _ink,
-      );
-    }
-    // Front wooden bollards
-    for (final py in [-22.0, 14.0]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(58, py - 4, 11, 14),
-          const Radius.circular(3),
-        ),
-        Paint()..color = const Color(0xFF8C5A2E),
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(58, py - 4, 11, 14),
-          const Radius.circular(3),
-        ),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4
-          ..color = _ink,
-      );
-    }
-    canvas.restore();
-  }
-
-  void _paintGrassAndWildflowers(Canvas canvas) {
-    final bladePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0xFF4F942B);
-
-    for (final g in world.grassTufts) {
-      final sway = math.sin(world.time * 2.0 + g.phase) * 3.0 * g.scale;
-      bladePaint.strokeWidth = 2.1 * g.scale;
-      for (var i = -1; i <= 1; i++) {
-        final h = (i == 0 ? 11.0 : 8.5) * g.scale;
-        canvas.drawLine(
-          Offset(g.x + i * 4 * g.scale, g.y),
-          Offset(g.x + i * 6 * g.scale + sway, g.y - h),
-          bladePaint,
-        );
-      }
-      if (g.hasFlower) {
-        final fx = g.x + sway * 0.8;
-        final fy = g.y - 10 * g.scale;
-        final r = 3.2 * g.scale;
-        canvas.drawCircle(
-          Offset(fx, fy),
-          r * 1.15,
-          Paint()..color = g.flowerColor,
-        );
-        canvas.drawCircle(
-          Offset(fx, fy),
-          r * 0.48,
-          Paint()..color = const Color(0xFFFFCA28),
-        );
       }
     }
   }
 
   void _paintGardenPlot(Canvas canvas, WorldProp p) {
     final bounce = _bounceScale(p.bounceTime);
+    final img = assets.gardenPlot;
+    final drawW = img.width * p.scale;
+    final drawH = img.height * p.scale;
+
     canvas.save();
     canvas.translate(p.x, p.y);
     canvas.scale(bounce.dx, bounce.dy);
-
-    // Warm wooden raised bed border (ready for Phase 2 vegetables!)
-    final outer = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-38, -24, 76, 48),
-      const Radius.circular(8),
-    );
-    canvas.drawRRect(
-      outer.shift(const Offset(0, 4)),
-      Paint()..color = const Color(0x45355C1D),
-    );
-    canvas.drawRRect(outer, Paint()..color = const Color(0xFF9C6635));
-    canvas.drawRRect(
-      outer,
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: const Offset(2, 6),
+        width: drawW * 0.92,
+        height: drawH * 0.72,
+      ),
       Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
-        ..color = _ink,
+        ..color = const Color(0x38284B18)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
     );
-
-    // Rich tilled dark chocolate soil
-    final inner = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-32, -18, 64, 36),
-      const Radius.circular(5),
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Rect.fromCenter(center: Offset.zero, width: drawW, height: drawH),
+      Paint()..filterQuality = FilterQuality.medium,
     );
-    canvas.drawRRect(inner, Paint()..color = const Color(0xFF6E4323));
-
-    // Furrow ridges
-    for (var i = 0; i < 3; i++) {
-      final fy = -10.0 + i * 10.0;
-      canvas.drawLine(
-        Offset(-26, fy),
-        Offset(26, fy),
-        Paint()
-          ..strokeWidth = 4.5
-          ..strokeCap = StrokeCap.round
-          ..color = const Color(0xFF8A5831),
-      );
-      canvas.drawLine(
-        Offset(-25, fy - 1.5),
-        Offset(25, fy - 1.5),
-        Paint()
-          ..strokeWidth = 1.6
-          ..strokeCap = StrokeCap.round
-          ..color = const Color(0x45C78E5A),
-      );
-    }
     canvas.restore();
   }
 
@@ -674,7 +372,7 @@ class FarmPainter extends CustomPainter {
         canvas.drawCircle(
           Offset(p.x, p.y),
           p.size,
-          Paint()..color = p.color.withValues(alpha: alpha * 0.58),
+          Paint()..color = p.color.withValues(alpha: alpha * 0.56),
         );
       }
     }
@@ -684,11 +382,10 @@ class FarmPainter extends CustomPainter {
     final items = <_DrawItem>[];
 
     for (final p in world.props) {
-      if (p.type == WorldPropType.gardenPlot) continue;
+      if (p.type == WorldPropType.gardenPlot || p.type == WorldPropType.pond) {
+        continue;
+      }
       items.add(_DrawItem(p.y, () => _paintProp(canvas, p)));
-    }
-    for (final f in world.fences) {
-      items.add(_DrawItem(f.sortY, () => _paintFence(canvas, f)));
     }
     items.add(
       _DrawItem(world.farmer.y, () => _paintFarmer(canvas, world.farmer)),
@@ -704,19 +401,19 @@ class FarmPainter extends CustomPainter {
     final bounce = _bounceScale(p.bounceTime);
     switch (p.type) {
       case WorldPropType.farmhouse:
-        _paintSpriteProp(
+        _paintSprite(
           canvas,
           assets.farmhouse,
           p,
-          shadowRx: 145,
-          shadowRy: 54,
+          shadowRx: 140,
+          shadowRy: 52,
           bounce: bounce,
         );
-        _paintWindowGlow(canvas, p.x - 18, p.y - 68, 22);
-        _paintWindowGlow(canvas, p.x + 62, p.y - 66, 20);
+        _paintWindowGlow(canvas, p.x - 18, p.y - 72, 22);
+        _paintWindowGlow(canvas, p.x + 62, p.y - 70, 20);
         break;
       case WorldPropType.redBarn:
-        _paintSpriteProp(
+        _paintSprite(
           canvas,
           assets.redBarn,
           p,
@@ -727,12 +424,12 @@ class FarmPainter extends CustomPainter {
         _paintWindowGlow(canvas, p.x + 36, p.y - 78, 18);
         break;
       case WorldPropType.stoneWell:
-        _paintSpriteProp(
+        _paintSprite(
           canvas,
           assets.stoneWell,
           p,
-          shadowRx: 46,
-          shadowRy: 20,
+          shadowRx: 44,
+          shadowRy: 19,
           bounce: bounce,
         );
         break;
@@ -745,66 +442,103 @@ class FarmPainter extends CustomPainter {
       case WorldPropType.oliveTree:
         _paintTreeSprite(canvas, assets.oliveTree, p, bounce);
         break;
+      case WorldPropType.fenceH:
+        _paintSprite(
+          canvas,
+          assets.fenceH,
+          p,
+          shadowRx: 62,
+          shadowRy: 12,
+          bounce: bounce,
+          anchorLift: 8,
+        );
+        break;
+      case WorldPropType.fencePost:
+        _paintSprite(
+          canvas,
+          assets.fencePost,
+          p,
+          shadowRx: 18,
+          shadowRy: 8,
+          bounce: bounce,
+          anchorLift: 8,
+        );
+        break;
       case WorldPropType.flowerBush:
-        _paintFlowerBush(canvas, p, bounce);
+        _paintSprite(
+          canvas,
+          p.colorVariant == 0 ? assets.bushPink : assets.bushBlue,
+          p,
+          shadowRx: 44,
+          shadowRy: 16,
+          bounce: bounce,
+          anchorLift: 8,
+        );
         break;
       case WorldPropType.sunflowerCluster:
-        _paintSunflower(canvas, p, bounce);
+        _paintSwaySprite(canvas, assets.sunflower, p, bounce);
         break;
       case WorldPropType.hayBale:
-        _paintHayBale(canvas, p, bounce);
+        _paintSprite(
+          canvas,
+          assets.hayBale,
+          p,
+          shadowRx: 38,
+          shadowRy: 14,
+          bounce: bounce,
+          anchorLift: 8,
+        );
         break;
       case WorldPropType.woodenCrate:
-        _paintWoodenCrate(canvas, p, bounce);
+        _paintSprite(
+          canvas,
+          p.colorVariant == 0 ? assets.crateApple : assets.crateOrange,
+          p,
+          shadowRx: 28,
+          shadowRy: 11,
+          bounce: bounce,
+          anchorLift: 8,
+        );
         break;
       case WorldPropType.lanternPost:
-        _paintLanternPost(canvas, p, bounce);
+        _paintLantern(canvas, p, bounce);
         break;
-      case WorldPropType.woodenSign:
-        _paintWoodenSign(canvas, p, bounce);
-        break;
+      case WorldPropType.pond:
       case WorldPropType.gardenPlot:
         break;
     }
   }
 
-  void _paintSpriteProp(
+  void _paintSprite(
     Canvas canvas,
     ui.Image img,
     WorldProp p, {
     required double shadowRx,
     required double shadowRy,
     required Offset bounce,
+    double anchorLift = 12,
   }) {
     final drawW = img.width * p.scale;
     final drawH = img.height * p.scale;
 
-    // Grounded soft contact shadow
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(p.x + 12, p.y - 6),
+        center: Offset(p.x + 10, p.y - 4),
         width: shadowRx * 2,
         height: shadowRy * 2,
       ),
       Paint()
-        ..color = const Color(0x452A4E1A)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+        ..color = const Color(0x42254716)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
     );
 
     canvas.save();
     canvas.translate(p.x, p.y);
     canvas.scale(bounce.dx * (p.flipX ? -1 : 1), bounce.dy);
-    final dst = Rect.fromLTWH(-drawW * 0.5, -drawH + 16, drawW, drawH);
-    final src = Rect.fromLTWH(
-      0,
-      0,
-      img.width.toDouble(),
-      img.height.toDouble(),
-    );
     canvas.drawImageRect(
       img,
-      src,
-      dst,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Rect.fromLTWH(-drawW * 0.5, -drawH + anchorLift, drawW, drawH),
       Paint()..filterQuality = FilterQuality.medium,
     );
     canvas.restore();
@@ -820,15 +554,14 @@ class FarmPainter extends CustomPainter {
     final drawH = img.height * p.scale;
     final sway = math.sin(world.time * 1.35 + p.swayOffset) * 0.022;
 
-    // Lush dappled sunlit ground shadow
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(p.x + 16, p.y + 4),
+        center: Offset(p.x + 14, p.y + 4),
         width: drawW * 0.78,
         height: drawW * 0.28,
       ),
       Paint()
-        ..color = const Color(0x4A294D1A)
+        ..color = const Color(0x48264818)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
     );
 
@@ -841,27 +574,82 @@ class FarmPainter extends CustomPainter {
               : 0),
     );
     canvas.scale(bounce.dx * (p.flipX ? -1 : 1), bounce.dy);
-    final dst = Rect.fromLTWH(-drawW * 0.5, -drawH, drawW, drawH);
-    final src = Rect.fromLTWH(
-      0,
-      0,
-      img.width.toDouble(),
-      img.height.toDouble(),
-    );
     canvas.drawImageRect(
       img,
-      src,
-      dst,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Rect.fromLTWH(-drawW * 0.5, -drawH, drawW, drawH),
       Paint()..filterQuality = FilterQuality.medium,
     );
     canvas.restore();
   }
 
+  void _paintSwaySprite(
+    Canvas canvas,
+    ui.Image img,
+    WorldProp p,
+    Offset bounce,
+  ) {
+    final drawW = img.width * p.scale;
+    final drawH = img.height * p.scale;
+    final sway = math.sin(world.time * 2.1 + p.swayOffset) * 0.036;
+
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(p.x + 4, p.y + 2),
+        width: drawW * 0.65,
+        height: 16,
+      ),
+      Paint()
+        ..color = const Color(0x3D254716)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+    );
+
+    canvas.save();
+    canvas.translate(p.x, p.y + 4);
+    canvas.rotate(sway);
+    canvas.scale(bounce.dx, bounce.dy);
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Rect.fromLTWH(-drawW * 0.5, -drawH, drawW, drawH),
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    canvas.restore();
+  }
+
+  void _paintLantern(Canvas canvas, WorldProp p, Offset bounce) {
+    final glow = switch (world.mood) {
+      LightingMood.morning => 0.14,
+      LightingMood.goldenSunset => 0.58,
+      LightingMood.cozyDusk => 1.0,
+    };
+    _paintSprite(
+      canvas,
+      assets.lantern,
+      p,
+      shadowRx: 20,
+      shadowRy: 8,
+      bounce: bounce,
+      anchorLift: 8,
+    );
+    if (glow > 0.05) {
+      canvas.drawCircle(
+        Offset(p.x + 12, p.y - 42),
+        48,
+        Paint()
+          ..shader = ui.Gradient.radial(Offset(p.x + 12, p.y - 42), 48, [
+            Color.fromRGBO(255, 214, 102, 0.58 * glow),
+            const Color(0x00FFD666),
+          ]),
+      );
+    }
+  }
+
   void _paintWindowGlow(Canvas canvas, double x, double y, double r) {
     final intensity = switch (world.mood) {
       LightingMood.morning => 0.0,
-      LightingMood.goldenSunset => 0.32,
-      LightingMood.cozyDusk => 0.78,
+      LightingMood.goldenSunset => 0.34,
+      LightingMood.cozyDusk => 0.80,
     };
     if (intensity <= 0.01) return;
     canvas.drawCircle(
@@ -875,392 +663,7 @@ class FarmPainter extends CustomPainter {
     );
   }
 
-  void _paintFence(Canvas canvas, FenceSegment f) {
-    final dx = f.x2 - f.x1;
-    final dy = f.y2 - f.y1;
-    final len = math.sqrt(dx * dx + dy * dy);
-    final posts = math.max(2, (len / 46).round() + 1);
-
-    // Shadow line
-    canvas.drawLine(
-      Offset(f.x1 + 3, f.y1 + 5),
-      Offset(f.x2 + 3, f.y2 + 5),
-      Paint()
-        ..strokeWidth = 7
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0x38284B18),
-    );
-
-    // Horizontal rails
-    for (final hOff in [-10.0, -21.0]) {
-      canvas.drawLine(
-        Offset(f.x1, f.y1 + hOff),
-        Offset(f.x2, f.y2 + hOff),
-        Paint()
-          ..strokeWidth = 6.5
-          ..strokeCap = StrokeCap.round
-          ..color = _ink,
-      );
-      canvas.drawLine(
-        Offset(f.x1, f.y1 + hOff),
-        Offset(f.x2, f.y2 + hOff),
-        Paint()
-          ..strokeWidth = 3.6
-          ..strokeCap = StrokeCap.round
-          ..color = const Color(0xFFC28A52),
-      );
-    }
-
-    // Vertical wooden posts
-    for (var i = 0; i < posts; i++) {
-      final t = posts == 1 ? 0.0 : i / (posts - 1);
-      final px = f.x1 + dx * t;
-      final py = f.y1 + dy * t;
-      final post = RRect.fromRectAndRadius(
-        Rect.fromLTWH(px - 5.5, py - 32, 11, 34),
-        const Radius.circular(3.5),
-      );
-      canvas.drawRRect(post, Paint()..color = const Color(0xFFA9713D));
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(px - 3.5, py - 30, 4, 29),
-          const Radius.circular(2),
-        ),
-        Paint()..color = const Color(0xFFD79E63),
-      );
-      canvas.drawRRect(
-        post,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..color = _ink,
-      );
-    }
-  }
-
-  void _paintFlowerBush(Canvas canvas, WorldProp p, Offset bounce) {
-    final sway = math.sin(world.time * 1.9 + p.swayOffset) * 1.5;
-    canvas.save();
-    canvas.translate(p.x, p.y);
-    canvas.scale(p.scale * bounce.dx, p.scale * bounce.dy);
-
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(4, 3), width: 66, height: 22),
-      Paint()..color = const Color(0x45274B18),
-    );
-    // Layered lush rounded shrub puffs
-    final puffs = <(Offset, double, Color)>[
-      (const Offset(-16, -12), 18, const Color(0xFF397C28)),
-      (const Offset(16, -11), 17, const Color(0xFF357326)),
-      (Offset(sway * 0.5, -20), 21, const Color(0xFF4F9F34)),
-      (Offset(-11 + sway * 0.4, -18), 16, const Color(0xFF62B83E)),
-      (Offset(10 + sway * 0.4, -17), 15, const Color(0xFF56AD38)),
-      (Offset(sway * 0.8, -26), 14, const Color(0xFF7CD14B)),
-    ];
-    for (final (c, r, col) in puffs) {
-      canvas.drawCircle(c, r, Paint()..color = col);
-    }
-    // Blossom clusters
-    final blossomColors = switch (p.colorVariant) {
-      0 => [const Color(0xFFFF8DB8), const Color(0xFFFFC1DC)],
-      1 => [const Color(0xFF7FD1FF), const Color(0xFFD0EFFF)],
-      _ => [const Color(0xFFFFDF5A), const Color(0xFFFFF8D6)],
-    };
-    const spots = [
-      Offset(-14, -18),
-      Offset(0, -26),
-      Offset(13, -17),
-      Offset(-4, -11),
-      Offset(8, -25),
-      Offset(-18, -9),
-    ];
-    for (var i = 0; i < spots.length; i++) {
-      final sp = spots[i].translate(sway * 0.6, 0);
-      canvas.drawCircle(sp, 5.2, Paint()..color = blossomColors[i % 2]);
-      canvas.drawCircle(sp, 2.0, Paint()..color = const Color(0xFFFFE57F));
-    }
-    canvas.restore();
-  }
-
-  void _paintSunflower(Canvas canvas, WorldProp p, Offset bounce) {
-    final sway = math.sin(world.time * 2.2 + p.swayOffset) * 3.5;
-    canvas.save();
-    canvas.translate(p.x, p.y);
-    canvas.scale(p.scale * bounce.dx, p.scale * bounce.dy);
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(2, 2), width: 22, height: 8),
-      Paint()..color = const Color(0x3D264718),
-    );
-    // Curved green stem
-    final stem = Path()
-      ..moveTo(0, 0)
-      ..quadraticBezierTo(sway * 0.5, -24, sway, -44);
-    canvas.drawPath(
-      stem,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.6
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFF3E8427),
-    );
-    // Side leaves
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(-8 + sway * 0.3, -18),
-        width: 15,
-        height: 8,
-      ),
-      Paint()..color = const Color(0xFF56A835),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(8 + sway * 0.4, -24),
-        width: 14,
-        height: 7,
-      ),
-      Paint()..color = const Color(0xFF69BF3D),
-    );
-    // Golden petals
-    canvas.translate(sway, -44);
-    for (var i = 0; i < 10; i++) {
-      final a = (i / 10) * math.pi * 2;
-      canvas.save();
-      canvas.rotate(a);
-      canvas.drawOval(
-        Rect.fromCenter(center: const Offset(0, -11), width: 6.5, height: 11),
-        Paint()
-          ..color = i.isEven
-              ? const Color(0xFFFFCA28)
-              : const Color(0xFFFFB300),
-      );
-      canvas.restore();
-    }
-    canvas.drawCircle(
-      Offset.zero,
-      7.2,
-      Paint()..color = const Color(0xFF5D3418),
-    );
-    canvas.drawCircle(
-      const Offset(-1.8, -1.8),
-      2.4,
-      Paint()..color = const Color(0xFF8C5328),
-    );
-    canvas.restore();
-  }
-
-  void _paintHayBale(Canvas canvas, WorldProp p, Offset bounce) {
-    canvas.save();
-    canvas.translate(p.x, p.y);
-    canvas.scale(p.scale * bounce.dx, p.scale * bounce.dy);
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(4, 5), width: 62, height: 22),
-      Paint()..color = const Color(0x45354B1A),
-    );
-    final body = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-26, -32, 52, 34),
-      const Radius.circular(14),
-    );
-    canvas.drawRRect(body, Paint()..color = const Color(0xFFE7B646));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-24, -30, 48, 12),
-        const Radius.circular(8),
-      ),
-      Paint()..color = const Color(0xFFF6D56E),
-    );
-    // Twine bands
-    for (final bx in [-10.0, 10.0]) {
-      canvas.drawLine(
-        Offset(bx, -32),
-        Offset(bx, 2),
-        Paint()
-          ..strokeWidth = 2.6
-          ..color = const Color(0xFFA36426),
-      );
-    }
-    canvas.drawRRect(
-      body,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
-        ..color = _ink,
-    );
-    // Spiral side end
-    canvas.drawOval(
-      const Rect.fromLTWH(11, -30, 15, 30),
-      Paint()..color = const Color(0xFFCF9A2F),
-    );
-    canvas.drawOval(
-      const Rect.fromLTWH(11, -30, 15, 30),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = _ink,
-    );
-    canvas.restore();
-  }
-
-  void _paintWoodenCrate(Canvas canvas, WorldProp p, Offset bounce) {
-    canvas.save();
-    canvas.translate(p.x, p.y);
-    canvas.scale(p.scale * bounce.dx, p.scale * bounce.dy);
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(2, 4), width: 44, height: 14),
-      Paint()..color = const Color(0x402C4918),
-    );
-    final box = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-18, -22, 36, 24),
-      const Radius.circular(3),
-    );
-    canvas.drawRRect(box, Paint()..color = const Color(0xFFC48B4E));
-    for (final ly in [-14.0, -6.0]) {
-      canvas.drawLine(
-        Offset(-17, ly),
-        Offset(17, ly),
-        Paint()
-          ..strokeWidth = 1.5
-          ..color = _ink,
-      );
-    }
-    canvas.drawRRect(
-      box,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
-        ..color = _ink,
-    );
-    // Overflowing fresh apples or oranges!
-    final fruitCol = p.colorVariant == 0
-        ? const Color(0xFFE53935)
-        : const Color(0xFFFF8F00);
-    for (final fc in const [
-      Offset(-9, -24),
-      Offset(0, -26),
-      Offset(9, -24),
-      Offset(-4, -29),
-      Offset(5, -28),
-    ]) {
-      canvas.drawCircle(fc, 5.5, Paint()..color = fruitCol);
-      canvas.drawCircle(
-        fc.translate(-1.5, -1.5),
-        1.6,
-        Paint()..color = const Color(0xAAFFFFFF),
-      );
-    }
-    canvas.restore();
-  }
-
-  void _paintLanternPost(Canvas canvas, WorldProp p, Offset bounce) {
-    final glow = switch (world.mood) {
-      LightingMood.morning => 0.12,
-      LightingMood.goldenSunset => 0.55,
-      LightingMood.cozyDusk => 1.0,
-    };
-    canvas.save();
-    canvas.translate(p.x, p.y);
-    canvas.scale(bounce.dx, bounce.dy);
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(2, 2), width: 22, height: 8),
-      Paint()..color = const Color(0x42264616),
-    );
-    // Post & curved hook
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-4, -56, 8, 58),
-        const Radius.circular(3),
-      ),
-      Paint()..color = const Color(0xFF7D4E2A),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-4, -56, 8, 58),
-        const Radius.circular(3),
-      ),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..color = _ink,
-    );
-    canvas.drawLine(
-      const Offset(0, -52),
-      const Offset(16, -52),
-      Paint()
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFF423630),
-    );
-    // Warm halo glow
-    if (glow > 0.05) {
-      canvas.drawCircle(
-        const Offset(16, -41),
-        46,
-        Paint()
-          ..shader = ui.Gradient.radial(const Offset(16, -41), 46, [
-            Color.fromRGBO(255, 214, 102, 0.58 * glow),
-            const Color(0x00FFD666),
-          ]),
-      );
-    }
-    // Lantern glass
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(10, -47, 12, 13),
-        const Radius.circular(3),
-      ),
-      Paint()
-        ..color = glow > 0.4
-            ? const Color(0xFFFFE57F)
-            : const Color(0xFFFDF3C6),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(10, -47, 12, 13),
-        const Radius.circular(3),
-      ),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = const Color(0xFF3A2C24),
-    );
-    canvas.restore();
-  }
-
-  void _paintWoodenSign(Canvas canvas, WorldProp p, Offset bounce) {
-    canvas.save();
-    canvas.translate(p.x, p.y);
-    canvas.scale(bounce.dx, bounce.dy);
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(3, 3), width: 34, height: 12),
-      Paint()..color = const Color(0x40274817),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-4, -36, 8, 38),
-        const Radius.circular(2),
-      ),
-      Paint()..color = const Color(0xFF8C5A2B),
-    );
-    final board = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-28, -50, 56, 24),
-      const Radius.circular(5),
-    );
-    canvas.drawRRect(board, Paint()..color = const Color(0xFFD59B5C));
-    canvas.drawRRect(
-      board,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.9
-        ..color = _ink,
-    );
-    // Tiny painted green leaf emblem on signpost
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(0, -38), width: 16, height: 10),
-      Paint()..color = const Color(0xFF56B838),
-    );
-    canvas.restore();
-  }
-
-  /// Adorable articulated Green Farm 3 style smiling farmer character!
+  /// Warmly shaded articulated Green Farm 3 style smiling farmer character.
   void _paintFarmer(Canvas canvas, FarmerEntity f) {
     final walkAmp = f.isMoving ? math.sin(f.walkCycle) : 0.0;
     final bob = f.isMoving
@@ -1273,10 +676,11 @@ class FarmPainter extends CustomPainter {
     canvas.save();
     canvas.translate(f.x, f.y);
 
-    // Grounded soft shadow
     canvas.drawOval(
-      Rect.fromCenter(center: const Offset(0, 4), width: 42, height: 16),
-      Paint()..color = const Color(0x52264A16),
+      Rect.fromCenter(center: const Offset(0, 4), width: 42, height: 15),
+      Paint()
+        ..color = const Color(0x4E244614)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
     );
 
     canvas.translate(0, bob + jumpY);
@@ -1285,7 +689,7 @@ class FarmPainter extends CustomPainter {
     final legSwing = walkAmp * 7.5;
     final armSwing = -walkAmp * 6.5;
 
-    // Back leg & boot
+    // Back leg & leather boot
     canvas.save();
     canvas.translate(-5, -18);
     canvas.rotate(-legSwing * 0.05);
@@ -1294,10 +698,10 @@ class FarmPainter extends CustomPainter {
         const Rect.fromLTWH(-4, 0, 8, 16),
         const Radius.circular(3.5),
       ),
-      Paint()..color = const Color(0xFF2E5EA0),
+      Paint()..color = const Color(0xFF2B5998),
     );
     canvas.drawOval(
-      Rect.fromCenter(center: const Offset(2, 16), width: 12, height: 7),
+      Rect.fromCenter(center: const Offset(2, 16), width: 12.5, height: 7.5),
       Paint()..color = const Color(0xFF6B3E1E),
     );
     canvas.restore();
@@ -1311,11 +715,11 @@ class FarmPainter extends CustomPainter {
         const Rect.fromLTWH(-4, 0, 8, 16),
         const Radius.circular(3.5),
       ),
-      Paint()..color = const Color(0xFF3972BF),
+      Paint()..color = const Color(0xFF3A73C4),
     );
     canvas.drawOval(
-      Rect.fromCenter(center: const Offset(2, 16), width: 12, height: 7),
-      Paint()..color = const Color(0xFF7D4924),
+      Rect.fromCenter(center: const Offset(2, 16), width: 12.5, height: 7.5),
+      Paint()..color = const Color(0xFF834C24),
     );
     canvas.restore();
 
@@ -1337,7 +741,7 @@ class FarmPainter extends CustomPainter {
     );
     canvas.restore();
 
-    // Torso (cream plaid shirt + classic blue denim overalls!)
+    // Torso (cream shirt + classic denim overalls)
     final torso = RRect.fromRectAndRadius(
       const Rect.fromLTWH(-12, -41, 24, 26),
       const Radius.circular(8),
@@ -1350,7 +754,6 @@ class FarmPainter extends CustomPainter {
       ),
       Paint()..color = const Color(0xFF3B7AD1),
     );
-    // Overall straps & brass buttons
     for (final sx in [-6.5, 6.5]) {
       canvas.drawLine(
         Offset(sx, -40),
@@ -1361,19 +764,19 @@ class FarmPainter extends CustomPainter {
       );
       canvas.drawCircle(
         Offset(sx, -29),
-        2.0,
-        Paint()..color = const Color(0xFFFFCA28),
+        2.1,
+        Paint()..color = const Color(0xFFFFD54F),
       );
     }
     canvas.drawRRect(
       torso,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
+        ..strokeWidth = 1.9
         ..color = _ink,
     );
 
-    // Front arm + tiny wicker basket
+    // Front arm
     canvas.save();
     canvas.translate(11, -37);
     canvas.rotate(armSwing * 0.06);
@@ -1391,22 +794,24 @@ class FarmPainter extends CustomPainter {
     );
     canvas.restore();
 
-    // Head with rosy cheeks & cheerful smiling eyes
+    // Head
     canvas.drawCircle(
       const Offset(0, -55),
       14.5,
-      Paint()..color = const Color(0xFFFFD0AA),
+      Paint()
+        ..shader = ui.Gradient.radial(const Offset(-4, -59), 16, const [
+          Color(0xFFFFDFBE),
+          Color(0xFFFFC194),
+        ]),
     );
     canvas.drawCircle(
       const Offset(0, -55),
       14.5,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
+        ..strokeWidth = 1.9
         ..color = _ink,
     );
-
-    // Soft hair peeking out under hat
     canvas.drawArc(
       Rect.fromCenter(center: const Offset(-1, -55), width: 29, height: 28),
       math.pi * 0.85,
@@ -1417,8 +822,6 @@ class FarmPainter extends CustomPainter {
         ..strokeWidth = 6
         ..style = PaintingStyle.stroke,
     );
-
-    // Rosy cheeks
     canvas.drawOval(
       Rect.fromCenter(center: const Offset(-6, -51), width: 6, height: 3.6),
       Paint()..color = const Color(0x55FF6B8A),
@@ -1427,8 +830,6 @@ class FarmPainter extends CustomPainter {
       Rect.fromCenter(center: const Offset(8, -51), width: 6, height: 3.6),
       Paint()..color = const Color(0x55FF6B8A),
     );
-
-    // Eyes (blinking cleanly!)
     if (f.isBlinking) {
       canvas.drawLine(
         const Offset(-5, -56),
@@ -1458,8 +859,6 @@ class FarmPainter extends CustomPainter {
         Paint()..color = const Color(0xFFFFFFFF),
       );
     }
-
-    // Sweet smile
     canvas.drawArc(
       Rect.fromCenter(center: const Offset(2, -51), width: 9, height: 6),
       0.2,
@@ -1472,7 +871,7 @@ class FarmPainter extends CustomPainter {
         ..color = const Color(0xFF7A3B22),
     );
 
-    // Iconic wide woven straw hat with blue ribbon!
+    // Woven straw hat with blue ribbon
     canvas.drawOval(
       Rect.fromCenter(center: const Offset(0, -65), width: 42, height: 14),
       Paint()..color = const Color(0xFFF3C65F),
@@ -1481,31 +880,28 @@ class FarmPainter extends CustomPainter {
       Rect.fromCenter(center: const Offset(0, -65), width: 42, height: 14),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
+        ..strokeWidth = 1.9
         ..color = _ink,
     );
-    // Hat crown
     final crown = RRect.fromRectAndRadius(
       const Rect.fromLTWH(-12, -77, 24, 15),
       const Radius.circular(9),
     );
-    canvas.drawRRect(crown, Paint()..color = const Color(0xFFF8D678));
-    // Sky-blue ribbon
+    canvas.drawRRect(crown, Paint()..color = const Color(0xFFF9D97C));
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         const Rect.fromLTWH(-12, -68, 24, 5),
         const Radius.circular(2),
       ),
-      Paint()..color = const Color(0xFF2E95E5),
+      Paint()..color = const Color(0xFF2B8FE0),
     );
     canvas.drawRRect(
       crown,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
+        ..strokeWidth = 1.9
         ..color = _ink,
     );
-
     canvas.restore();
   }
 
@@ -1518,7 +914,7 @@ class FarmPainter extends CustomPainter {
           canvas.drawCircle(
             Offset(p.x, p.y),
             p.size,
-            Paint()..color = p.color.withValues(alpha: alpha * fadeIn * 0.45),
+            Paint()..color = p.color.withValues(alpha: alpha * fadeIn * 0.44),
           );
           break;
         case ParticleKind.pollen:
@@ -1531,7 +927,7 @@ class FarmPainter extends CustomPainter {
                 alpha:
                     alpha *
                     twinkle *
-                    (world.mood == LightingMood.cozyDusk ? 0.85 : 0.65),
+                    (world.mood == LightingMood.cozyDusk ? 0.85 : 0.60),
               ),
           );
           break;
@@ -1646,10 +1042,9 @@ class FarmPainter extends CustomPainter {
   }
 
   void _paintLightingAtmosphere(Canvas canvas, Size size) {
-    // Diagonal warm golden sunbeams sweeping from top-left
     if (world.mood != LightingMood.cozyDusk) {
       final beamColor = world.mood == LightingMood.morning
-          ? const Color(0x16FFF6C2)
+          ? const Color(0x14FFF6C2)
           : const Color(0x26FFBA52);
       for (var i = 0; i < 3; i++) {
         final x =
@@ -1673,12 +1068,11 @@ class FarmPainter extends CustomPainter {
       }
     }
 
-    // Time-of-day atmospheric color tint wash
     switch (world.mood) {
       case LightingMood.morning:
         canvas.drawRect(
           Offset.zero & size,
-          Paint()..color = const Color(0x0CFFF4C4),
+          Paint()..color = const Color(0x0AFFF4C4),
         );
         break;
       case LightingMood.goldenSunset:
@@ -1696,20 +1090,19 @@ class FarmPainter extends CustomPainter {
       case LightingMood.cozyDusk:
         canvas.drawRect(
           Offset.zero & size,
-          Paint()..color = const Color(0x5A1C2A59),
+          Paint()..color = const Color(0x581C2A59),
         );
         break;
     }
 
-    // Subtle soft sunlit vignette focusing eye onto the charming farm center
     canvas.drawRect(
       Offset.zero & size,
       Paint()
         ..shader = ui.Gradient.radial(
           Offset(size.width * 0.5, size.height * 0.48),
           size.longestSide * 0.72,
-          const [Color(0x00000000), Color(0x331B3618)],
-          const [0.55, 1.0],
+          const [Color(0x00000000), Color(0x2E1B3618)],
+          const [0.58, 1.0],
         ),
     );
   }

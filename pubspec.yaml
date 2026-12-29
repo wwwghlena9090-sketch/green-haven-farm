@@ -1,7 +1,7 @@
 name: green_haven_farm
 description: A cozy, painterly 2D offline farming game foundation inspired by Green Farm 3.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.7.0
@@ -13,13 +13,28 @@ dependencies:
 flutter:
   uses-material-design: false
   assets:
+    - assets/tiles/tile_grass.png
+    - assets/tiles/tile_dirt.png
     - assets/sprites/farmhouse.png
     - assets/sprites/red_barn.png
     - assets/sprites/apple_tree.png
     - assets/sprites/orange_tree.png
     - assets/sprites/olive_tree.png
     - assets/sprites/stone_well.png
+    - assets/sprites/pond.png
+    - assets/sprites/fence_h.png
+    - assets/sprites/fence_post.png
+    - assets/sprites/bush_pink.png
+    - assets/sprites/bush_blue.png
+    - assets/sprites/hay_bale.png
+    - assets/sprites/sunflower.png
+    - assets/sprites/crate_apple.png
+    - assets/sprites/crate_orange.png
+    - assets/sprites/lantern.png
+    - assets/sprites/garden_plot.png
     - assets/ui/app_icon.png
+    - assets/ui/icon_coin.png
+    - assets/ui/icon_gem.png
     - assets/audio/bgm_farm_day.wav
     - assets/audio/sfx_tap.wav
     - assets/audio/sfx_ui_click.wav

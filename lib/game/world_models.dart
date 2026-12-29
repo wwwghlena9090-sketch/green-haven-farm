@@ -35,13 +35,15 @@ enum WorldPropType {
   orangeTree,
   oliveTree,
   stoneWell,
+  pond,
   flowerBush,
   sunflowerCluster,
   hayBale,
   woodenCrate,
   gardenPlot,
   lanternPost,
-  woodenSign,
+  fenceH,
+  fencePost,
 }
 
 class WorldProp {
@@ -78,22 +80,6 @@ class WorldProp {
   void triggerBounce() {
     bounceTime = 1.0;
   }
-}
-
-class FenceSegment {
-  const FenceSegment({
-    required this.x1,
-    required this.y1,
-    required this.x2,
-    required this.y2,
-  });
-
-  final double x1;
-  final double y1;
-  final double x2;
-  final double y2;
-
-  double get sortY => (y1 + y2) * 0.5;
 }
 
 class FarmerEntity {
@@ -214,49 +200,13 @@ class SongBird {
   final double scale;
 }
 
-class GrassTuft {
-  const GrassTuft({
-    required this.x,
-    required this.y,
-    required this.scale,
-    required this.phase,
-    required this.hasFlower,
-    required this.flowerColor,
-  });
-
-  final double x;
-  final double y;
-  final double scale;
-  final double phase;
-  final bool hasFlower;
-  final Color flowerColor;
-}
-
-class PondLily {
-  const PondLily({
-    required this.x,
-    required this.y,
-    required this.radius,
-    required this.angle,
-    required this.hasLotus,
-    required this.phase,
-  });
-
-  final double x;
-  final double y;
-  final double radius;
-  final double angle;
-  final bool hasLotus;
-  final double phase;
-}
-
 class FarmWorldConfig {
   static const double worldWidth = 2200.0;
-  static const double worldHeight = 1450.0;
+  static const double worldHeight = 1480.0;
 
-  // Center of the crystal-blue pond
-  static const double pondX = 1490.0;
-  static const double pondY = 890.0;
-  static const double pondRx = 235.0;
-  static const double pondRy = 135.0;
+  // Center of the organic painted farm pond
+  static const double pondX = 1485.0;
+  static const double pondY = 930.0;
+  static const double pondRx = 225.0;
+  static const double pondRy = 128.0;
 }
