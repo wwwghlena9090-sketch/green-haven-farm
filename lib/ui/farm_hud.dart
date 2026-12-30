@@ -35,10 +35,10 @@ class FarmHud extends StatelessWidget {
       LightingMood.cozyDusk => FarmIconType.moon,
     };
     final media = MediaQuery.of(context);
-    final topPad = math.max(media.padding.top + 8.0, 22.0);
-    final sidePad = math.max(media.padding.left + 12.0, 16.0);
-    final rightPad = math.max(media.padding.right + 12.0, 16.0);
-    final bottomPad = math.max(media.padding.bottom + 8.0, 12.0);
+    final topPad = math.max(media.viewPadding.top + 12.0, 38.0);
+    final sidePad = math.max(media.viewPadding.left + 12.0, 18.0);
+    final rightPad = math.max(media.viewPadding.right + 12.0, 18.0);
+    final bottomPad = math.max(media.viewPadding.bottom + 8.0, 12.0);
 
     return Directionality(
       textDirection: TextDirection.rtl,

@@ -204,9 +204,9 @@ class FarmWorldConfig {
   static const double worldWidth = 2200.0;
   static const double worldHeight = 1480.0;
 
-  // Center of the organic painted farm pond
-  static const double pondX = 1485.0;
-  static const double pondY = 930.0;
-  static const double pondRx = 225.0;
-  static const double pondRy = 128.0;
+  // Center of the soft natural farm pond (SE quadrant inside fence)
+  static const double pondX = 1465.0;
+  static const double pondY = 925.0;
+  static const double pondRx = 200.0;
+  static const double pondRy = 118.0;
 }

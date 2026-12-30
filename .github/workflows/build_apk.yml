@@ -49,28 +49,28 @@ jobs:
           tail -n 20 /tmp/build.log
 
       - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/green-haven-farm-v0.2-base.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/green-haven-farm-v0.3-base.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: green-haven-farm-v0.2-base-apk
-          path: build/app/outputs/flutter-apk/green-haven-farm-v0.2-base.apk
+          name: green-haven-farm-v0.3-base-apk
+          path: build/app/outputs/flutter-apk/green-haven-farm-v0.3-base.apk
           retention-days: 30
 
       - name: Publish APK Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.0-base
-          name: "الواحة الخضراء — التحديث البصري v0.2.0"
+          tag_name: v0.3.0-base
+          name: "الواحة الخضراء — المزرعة المنظمة v0.3.0"
           body: |
-            تحديث بصري شامل لأساس لعبة **الواحة الخضراء** 🌿✨
-            - إزالة العشب والهالة الوردية نهائياً من **البيت الريفي** و**البئر الحجري** و**الحظيرة**
-            - خامة عشب طبيعية سلسة (`tile_grass`) وممرات ترابية وحجرية خام (`tile_dirt`)
-            - **بحيرة طبيعية عضوية** جديدة بأحجار نهرية ورصيف خشبي وزنابق ماء وقصب ولمعان حي
-            - **سياج خشبي**، **شجيرات أزهار**، **حزم قش**، **دوار شمس**، **صناديق محصول**، **فوانيس**، و**أحواض زراعة Isometric** كلها مرسومة ومطابقة للأشجار
-            - أيقونات **الذهب والجواهر** ثلاثية الأبعاد لامعة (Coin & Gem)
-            - إصلاح تداخل شريط الساعة والبطارية بأعلى الشاشة على الأجهزة اللوحية والهواتف
-          files: build/app/outputs/flutter-apk/green-haven-farm-v0.2-base.apk
+            إعادة تنظيم شاملة للماب والعشب والبحيرة والسياج **v0.3.0** 🌿✨
+            - **سياج خشبي مربع كامل (4 جهات)** يحيط بالمزرعة مع **بوابة أمامية مفتوحة** وفانوسين على الجانبين
+            - **عشب مروج هادئ ونظيف** (بدون الخطوط المائلة المزعجة) يُبرز جمال الأشجار والبيت والحظيرة
+            - **ساحة وممرات حجرية موحدة** ومستقيمة بدون أي تداخل مع أحواض الزراعة أو مسارات عشوائية
+            - **بحيرة ناعمة مندمجة طبيعياً** بالعشب بدون حافة ملصقة قاسية
+            - **تقسيم واضح للمزرعة:** البيت، البئر، الحظيرة، حديقة خضروات 3×2 مرتبة، البحيرة، وبساتين منظمة حول السياج
+            - زيادة المسافة الآمنة للشريط العلوي حتى لا تتداخل ساعة التابلت مع الأيقونات
+          files: build/app/outputs/flutter-apk/green-haven-farm-v0.3-base.apk
           draft: false
           prerelease: true

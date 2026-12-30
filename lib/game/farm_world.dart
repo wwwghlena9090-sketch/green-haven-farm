@@ -4,8 +4,8 @@ import 'dart:ui';
 import '../audio/farm_audio.dart';
 import 'world_models.dart';
 
-/// Holds live world simulation state, clean Green Farm 3 isometric layout,
-/// camera kinematics, interactions, and living countryside ambience.
+/// Clean, organized Green Farm 3 style rectangular fenced farmyard simulation.
+/// Every zone has its own clear space — zero overlapping paths or random clutter.
 class FarmWorld {
   FarmWorld() {
     _populateWorld();
@@ -19,20 +19,27 @@ class FarmWorld {
   final List<SongBird> birds = [];
   final List<Particle> particles = [];
 
-  final FarmerEntity farmer = FarmerEntity(x: 1090, y: 740);
+  final FarmerEntity farmer = FarmerEntity(x: 1100, y: 745);
+
+  // Rectangular farmyard perimeter coordinates (shared with FarmPainter)
+  static const double fenceLeft = 440.0;
+  static const double fenceRight = 1760.0;
+  static const double fenceTop = 295.0;
+  static const double fenceBottom = 1145.0;
+  static const double gateLeft = 1042.0;
+  static const double gateRight = 1158.0;
 
   double time = 0.0;
   double _smokeTimer = 0.0;
   double _pollenTimer = 0.0;
   double _rippleTimer = 0.0;
 
-  // Camera state in world coordinates (center of viewport) + zoom
-  double camX = 1125.0;
+  double camX = 1100.0;
   double camY = 710.0;
-  double targetCamX = 1125.0;
+  double targetCamX = 1100.0;
   double targetCamY = 710.0;
-  double zoom = 0.96;
-  double targetZoom = 0.96;
+  double zoom = 0.88;
+  double targetZoom = 0.88;
 
   LightingMood mood = LightingMood.morning;
 
@@ -43,14 +50,14 @@ class FarmWorld {
   bool isTitleScreen = true;
 
   void _populateWorld() {
-    // === HERO BUILDINGS (spotless bare stone foundations, zero grass skirts!) ===
+    // === ZONE 1: HERO BUILDINGS (cleanly inside north fence, zero roof overlap) ===
     props.add(
       WorldProp(
         id: 'farmhouse',
         type: WorldPropType.farmhouse,
-        x: 935,
-        y: 545,
-        scale: 0.60,
+        x: 795,
+        y: 615,
+        scale: 0.57,
         hitRadius: 120,
         collisionRadius: 96,
         labelAr: 'البيت الريفي الدافئ',
@@ -61,187 +68,244 @@ class FarmWorld {
       WorldProp(
         id: 'red_barn',
         type: WorldPropType.redBarn,
-        x: 1475,
-        y: 515,
-        scale: 0.56,
+        x: 1405,
+        y: 605,
+        scale: 0.55,
         hitRadius: 112,
         collisionRadius: 90,
         labelAr: 'الحظيرة الحمراء',
       ),
     );
 
+    // Centered courtyard stone well directly facing the entrance avenue
     props.add(
       WorldProp(
         id: 'stone_well',
         type: WorldPropType.stoneWell,
-        x: 1215,
-        y: 660,
-        scale: 0.34,
+        x: 1100,
+        y: 626,
+        scale: 0.32,
         hitRadius: 54,
         collisionRadius: 34,
         labelAr: 'بئر الماء الصافي',
       ),
     );
 
-    // === NATURAL ORGANIC FARM POND (hand-painted boulders, pier, lotus & reeds) ===
+    // === ZONE 2: NATURAL SOFT-SHORELINE FARM POND (SE quadrant inside fence) ===
     props.add(
       WorldProp(
         id: 'pond',
         type: WorldPropType.pond,
         x: FarmWorldConfig.pondX,
         y: FarmWorldConfig.pondY,
-        scale: 0.72,
-        hitRadius: 190,
+        scale: 0.78,
+        hitRadius: 175,
         labelAr: 'البحيرة الصافية',
       ),
     );
 
-    // === NEATLY ALIGNED ISOMETRIC 3×2 VEGETABLE GARDEN BEDS (ready for Phase 2!) ===
-    // Placed in a dedicated sunny terrace SW of the farmhouse — ZERO overlap!
-    const originX = 705.0;
-    const originY = 785.0;
+    // === ZONE 3: CLEAN 3×2 VEGETABLE GARDEN TERRACE (SW quadrant, ZERO paths underneath) ===
     for (var row = 0; row < 2; row++) {
       for (var col = 0; col < 3; col++) {
-        // Exact 2:1 isometric stagger spacing
-        final px = originX + col * 108.0 - row * 106.0;
-        final py = originY + col * 55.0 + row * 56.0;
+        final px = 615.0 + col * 116.0 - row * 48.0;
+        final py = 845.0 + row * 86.0;
         props.add(
           WorldProp(
             id: 'plot_${row}_$col',
             type: WorldPropType.gardenPlot,
             x: px,
             y: py,
-            scale: 0.56,
-            hitRadius: 44,
+            scale: 0.58,
+            hitRadius: 46,
             labelAr: 'أرض جاهزة للزراعة',
           ),
         );
       }
     }
 
-    // === CLEAN WOODEN FENCE BORDER (neatly framing upper yard & garden edge) ===
-    // Zero gaps, zero overlapping bushes or lanterns!
-    final fenceSegments = <(double, double, double)>[
-      // West border behind farmhouse garden
-      (635, 565, 0.50),
-      (755, 565, 0.50),
-      // North-east lawn divider between farmhouse and barn
-      (1195, 505, 0.50),
-      (1315, 505, 0.50),
-      // East side of barn
-      (1685, 535, 0.50),
-      (1805, 535, 0.50),
-      // Clean terrace border south of garden lane
-      (470, 1020, 0.52),
-      (595, 1020, 0.52),
-      (720, 1020, 0.52),
-      // South-center rustic fence framing entrance
-      (1145, 1095, 0.52),
-      (1270, 1095, 0.52),
-    ];
-    for (var i = 0; i < fenceSegments.length; i++) {
-      final (fx, fy, sc) = fenceSegments[i];
-      props.add(
-        WorldProp(
-          id: 'fence_$i',
-          type: WorldPropType.fenceH,
-          x: fx,
-          y: fy,
-          scale: sc,
-          hitRadius: 0,
-        ),
-      );
-    }
+    // === ZONE 4: NEAT BARN & FARMHOUSE DETAILS ===
+    props.add(
+      WorldProp(
+        id: 'hay_1',
+        type: WorldPropType.hayBale,
+        x: 1622,
+        y: 625,
+        scale: 0.44,
+        hitRadius: 38,
+        collisionRadius: 24,
+        labelAr: 'حزم القش الذهبي',
+      ),
+    );
+    props.add(
+      WorldProp(
+        id: 'hay_2',
+        type: WorldPropType.hayBale,
+        x: 1682,
+        y: 652,
+        scale: 0.38,
+        hitRadius: 34,
+        collisionRadius: 20,
+        labelAr: 'حزم القش الذهبي',
+      ),
+    );
+    props.add(
+      WorldProp(
+        id: 'crate_1',
+        type: WorldPropType.woodenCrate,
+        x: 978,
+        y: 616,
+        scale: 0.38,
+        colorVariant: 0,
+        hitRadius: 30,
+        labelAr: 'صندوق التفاح الطازج',
+      ),
+    );
+    props.add(
+      WorldProp(
+        id: 'crate_2',
+        type: WorldPropType.woodenCrate,
+        x: 1226,
+        y: 616,
+        scale: 0.38,
+        colorVariant: 1,
+        hitRadius: 30,
+        labelAr: 'صندوق البرتقال الطازج',
+      ),
+    );
 
-    // === LUSH FRUIT & OLIVE ORCHARDS (balanced Green Farm 3 framing!) ===
+    // Symmetrical entrance lanterns framing the front gate & courtyard corners
+    props.add(
+      WorldProp(
+        id: 'lantern_gate_l',
+        type: WorldPropType.lanternPost,
+        x: 1012,
+        y: 1126,
+        scale: 0.42,
+        hitRadius: 30,
+        labelAr: 'فانوس البوابة',
+      ),
+    );
+    props.add(
+      WorldProp(
+        id: 'lantern_gate_r',
+        type: WorldPropType.lanternPost,
+        x: 1188,
+        y: 1126,
+        scale: 0.42,
+        hitRadius: 30,
+        labelAr: 'فانوس البوابة',
+      ),
+    );
+
+    // Subtle symmetrical flower bushes hugging the front fence inside corners
+    props.add(
+      WorldProp(
+        id: 'bush_sw',
+        type: WorldPropType.flowerBush,
+        x: 505,
+        y: 1112,
+        scale: 0.44,
+        colorVariant: 0,
+        hitRadius: 34,
+        labelAr: 'شجيرة أزهار ريفية',
+      ),
+    );
+    props.add(
+      WorldProp(
+        id: 'bush_se',
+        type: WorldPropType.flowerBush,
+        x: 1695,
+        y: 1112,
+        scale: 0.44,
+        colorVariant: 1,
+        hitRadius: 34,
+        labelAr: 'شجيرة أزهار ريفية',
+      ),
+    );
+    props.add(
+      WorldProp(
+        id: 'sunflower_nw',
+        type: WorldPropType.sunflowerCluster,
+        x: 530,
+        y: 615,
+        scale: 0.45,
+        hitRadius: 34,
+        labelAr: 'دوار الشمس الذهبي',
+      ),
+    );
+
+    // === ZONE 5: SPACIOUS ORDERED ORCHARDS FRAMING THE FENCED FARM ===
     final orchardLayout =
         <(WorldPropType, double, double, double, bool, String)>[
-          // West Apple Orchard
-          (WorldPropType.appleTree, 420, 420, 0.44, false, 'شجرة تفاح مثمرة'),
-          (WorldPropType.appleTree, 605, 365, 0.40, true, 'شجرة تفاح مثمرة'),
-          (WorldPropType.appleTree, 325, 620, 0.46, true, 'شجرة تفاح مثمرة'),
-          (WorldPropType.appleTree, 495, 610, 0.41, false, 'شجرة تفاح مثمرة'),
-          (WorldPropType.appleTree, 330, 865, 0.43, false, 'شجرة تفاح مثمرة'),
-          (WorldPropType.appleTree, 490, 1145, 0.44, true, 'شجرة تفاح مثمرة'),
+          // West Apple Orchard (3 aligned trees outside west fence)
+          (WorldPropType.appleTree, 240, 445, 0.44, false, 'شجرة تفاح مثمرة'),
+          (WorldPropType.appleTree, 240, 710, 0.46, true, 'شجرة تفاح مثمرة'),
+          (WorldPropType.appleTree, 240, 975, 0.44, false, 'شجرة تفاح مثمرة'),
 
-          // North-Center & East Olive Grove
-          (WorldPropType.oliveTree, 795, 320, 0.42, false, 'شجرة زيتون مباركة'),
-          (WorldPropType.oliveTree, 1070, 315, 0.41, true, 'شجرة زيتون مباركة'),
+          // East Orange Grove (3 aligned trees outside east fence)
+          (
+            WorldPropType.orangeTree,
+            1960,
+            455,
+            0.44,
+            true,
+            'شجرة برتقال عطرية',
+          ),
+          (
+            WorldPropType.orangeTree,
+            1960,
+            720,
+            0.46,
+            false,
+            'شجرة برتقال عطرية',
+          ),
+          (
+            WorldPropType.orangeTree,
+            1960,
+            985,
+            0.44,
+            true,
+            'شجرة برتقال عطرية',
+          ),
+
+          // North Olive Row (4 evenly spaced trees behind north fence)
+          (WorldPropType.oliveTree, 600, 225, 0.42, false, 'شجرة زيتون مباركة'),
+          (WorldPropType.oliveTree, 935, 220, 0.42, true, 'شجرة زيتون مباركة'),
           (
             WorldPropType.oliveTree,
-            1690,
-            355,
+            1265,
+            220,
             0.42,
             false,
             'شجرة زيتون مباركة',
           ),
-          (WorldPropType.oliveTree, 1925, 920, 0.44, true, 'شجرة زيتون مباركة'),
+          (WorldPropType.oliveTree, 1600, 225, 0.42, true, 'شجرة زيتون مباركة'),
+
+          // South Olive Row (4 evenly spaced trees framing the front entrance!)
+          (WorldPropType.oliveTree, 580, 1320, 0.42, true, 'شجرة زيتون مباركة'),
           (
             WorldPropType.oliveTree,
-            825,
-            1175,
-            0.43,
-            false,
-            'شجرة زيتون مباركة',
-          ),
-          (
-            WorldPropType.oliveTree,
-            1195,
-            1210,
-            0.41,
-            true,
-            'شجرة زيتون مباركة',
-          ),
-          (
-            WorldPropType.oliveTree,
-            1525,
-            1235,
+            830,
+            1325,
             0.42,
             false,
             'شجرة زيتون مباركة',
           ),
-          (WorldPropType.oliveTree, 235, 1060, 0.42, true, 'شجرة زيتون مباركة'),
-
-          // East & South Citrus Orange Grove
           (
-            WorldPropType.orangeTree,
-            1295,
-            340,
-            0.39,
+            WorldPropType.oliveTree,
+            1370,
+            1325,
+            0.42,
             true,
-            'شجرة برتقال عطرية',
+            'شجرة زيتون مباركة',
           ),
           (
-            WorldPropType.orangeTree,
-            1825,
-            505,
-            0.44,
+            WorldPropType.oliveTree,
+            1620,
+            1320,
+            0.42,
             false,
-            'شجرة برتقال عطرية',
-          ),
-          (
-            WorldPropType.orangeTree,
-            1895,
-            695,
-            0.45,
-            true,
-            'شجرة برتقال عطرية',
-          ),
-          (
-            WorldPropType.orangeTree,
-            1795,
-            1130,
-            0.44,
-            false,
-            'شجرة برتقال عطرية',
-          ),
-          (
-            WorldPropType.orangeTree,
-            645,
-            1110,
-            0.41,
-            false,
-            'شجرة برتقال عطرية',
+            'شجرة زيتون مباركة',
           ),
         ];
     for (var i = 0; i < orchardLayout.length; i++) {
@@ -262,155 +326,16 @@ class FarmWorld {
       );
     }
 
-    // === FLOWERING SHRUBS (carefully spaced OUTSIDE all paths & fences!) ===
-    final bushes = <(double, double, double, int)>[
-      (742, 515, 0.46, 0),
-      (1135, 448, 0.45, 1),
-      (1265, 442, 0.44, 0),
-      (1635, 488, 0.48, 1),
-      (525, 755, 0.44, 0),
-      (1385, 728, 0.44, 1),
-      (1785, 815, 0.46, 0),
-      (1105, 1020, 0.45, 1),
-      (1720, 1055, 0.45, 0),
-      (915, 1085, 0.42, 1),
-    ];
-    for (var i = 0; i < bushes.length; i++) {
-      final (x, y, sc, variant) = bushes[i];
-      props.add(
-        WorldProp(
-          id: 'bush_$i',
-          type: WorldPropType.flowerBush,
-          x: x,
-          y: y,
-          scale: sc,
-          swayOffset: i * 0.7,
-          hitRadius: 34,
-          colorVariant: variant,
-          labelAr: 'شجيرة أزهار ريفية',
-        ),
-      );
-    }
-
-    // === GOLDEN SUNFLOWERS ===
-    final sunflowers = <(double, double, double)>[
-      (675, 682, 0.46),
-      (1335, 575, 0.44),
-      (1145, 920, 0.46),
-      (525, 945, 0.44),
-    ];
-    for (var i = 0; i < sunflowers.length; i++) {
-      final (x, y, sc) = sunflowers[i];
-      props.add(
-        WorldProp(
-          id: 'sunflower_$i',
-          type: WorldPropType.sunflowerCluster,
-          x: x,
-          y: y,
-          scale: sc,
-          swayOffset: i * 0.9,
-          hitRadius: 34,
-          labelAr: 'دوار الشمس الذهبي',
-        ),
-      );
-    }
-
-    // === BARN HAY BALES & HARVEST CRATES ===
-    props.add(
-      WorldProp(
-        id: 'hay_1',
-        type: WorldPropType.hayBale,
-        x: 1620,
-        y: 615,
-        scale: 0.46,
-        hitRadius: 38,
-        collisionRadius: 24,
-        labelAr: 'حزم القش الذهبي',
-      ),
-    );
-    props.add(
-      WorldProp(
-        id: 'hay_2',
-        type: WorldPropType.hayBale,
-        x: 1685,
-        y: 642,
-        scale: 0.42,
-        hitRadius: 34,
-        collisionRadius: 20,
-        labelAr: 'حزم القش الذهبي',
-      ),
-    );
-    props.add(
-      WorldProp(
-        id: 'crate_1',
-        type: WorldPropType.woodenCrate,
-        x: 1095,
-        y: 590,
-        scale: 0.42,
-        colorVariant: 0,
-        hitRadius: 30,
-        labelAr: 'صندوق التفاح الطازج',
-      ),
-    );
-    props.add(
-      WorldProp(
-        id: 'crate_2',
-        type: WorldPropType.woodenCrate,
-        x: 1380,
-        y: 545,
-        scale: 0.42,
-        colorVariant: 1,
-        hitRadius: 30,
-        labelAr: 'صندوق البرتقال الطازج',
-      ),
-    );
-
-    // === WARM FARM LANTERN POSTS (placed cleanly BESIDE paths, never inside!) ===
-    props.add(
-      WorldProp(
-        id: 'lantern_1',
-        type: WorldPropType.lanternPost,
-        x: 892,
-        y: 682,
-        scale: 0.44,
-        hitRadius: 30,
-        labelAr: 'فانوس المزرعة',
-      ),
-    );
-    props.add(
-      WorldProp(
-        id: 'lantern_2',
-        type: WorldPropType.lanternPost,
-        x: 1280,
-        y: 810,
-        scale: 0.44,
-        hitRadius: 30,
-        labelAr: 'فانوس البحيرة',
-      ),
-    );
-    props.add(
-      WorldProp(
-        id: 'lantern_3',
-        type: WorldPropType.lanternPost,
-        x: 1410,
-        y: 668,
-        scale: 0.44,
-        hitRadius: 30,
-        labelAr: 'فانوس الحظيرة',
-      ),
-    );
-
     // === BUTTERFLIES ===
     const butterflyColors = [
       Color(0xFFFFD54F),
       Color(0xFFFF9EC4),
       Color(0xFF81D4FA),
       Color(0xFFFFB74D),
-      Color(0xFFF3E5F5),
     ];
-    for (var i = 0; i < 8; i++) {
-      final bx = 480 + _rng.nextDouble() * 1240;
-      final by = 420 + _rng.nextDouble() * 680;
+    for (var i = 0; i < 6; i++) {
+      final bx = 560 + _rng.nextDouble() * 1080;
+      final by = 460 + _rng.nextDouble() * 580;
       butterflies.add(
         Butterfly(
           homeX: bx,
@@ -418,41 +343,41 @@ class FarmWorld {
           x: bx,
           y: by,
           phase: _rng.nextDouble() * math.pi * 2,
-          speed: 0.65 + _rng.nextDouble() * 0.55,
-          radius: 42 + _rng.nextDouble() * 56,
+          speed: 0.65 + _rng.nextDouble() * 0.45,
+          radius: 38 + _rng.nextDouble() * 48,
           wingColor: butterflyColors[i % butterflyColors.length],
         ),
       );
     }
 
     // === SOFT DRIFTING CLOUD SHADOWS ===
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 3; i++) {
       clouds.add(
         CloudShadow(
           x: _rng.nextDouble() * FarmWorldConfig.worldWidth,
-          y: 220 + i * 290 + _rng.nextDouble() * 60,
-          rx: 220 + _rng.nextDouble() * 140,
-          ry: 90 + _rng.nextDouble() * 50,
-          speed: 14 + _rng.nextDouble() * 12,
-          alpha: 0.048 + _rng.nextDouble() * 0.028,
+          y: 260 + i * 360,
+          rx: 230 + _rng.nextDouble() * 120,
+          ry: 90 + _rng.nextDouble() * 45,
+          speed: 14 + _rng.nextDouble() * 10,
+          alpha: 0.04 + _rng.nextDouble() * 0.02,
         ),
       );
     }
 
     // === SOARING SONGBIRDS ===
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 3; i++) {
       birds.add(
         SongBird(
           x: _rng.nextDouble() * FarmWorldConfig.worldWidth,
-          y: 200 + _rng.nextDouble() * 520,
-          speed: 44 + _rng.nextDouble() * 28,
+          y: 220 + _rng.nextDouble() * 480,
+          speed: 44 + _rng.nextDouble() * 24,
           flapPhase: _rng.nextDouble() * math.pi * 2,
-          scale: 0.72 + _rng.nextDouble() * 0.4,
+          scale: 0.72 + _rng.nextDouble() * 0.35,
         ),
       );
     }
 
-    for (var i = 0; i < 20; i++) {
+    for (var i = 0; i < 16; i++) {
       _spawnPollen(randomPos: true);
     }
   }
@@ -464,9 +389,9 @@ class FarmWorld {
   }
 
   void recenterCamera() {
-    targetCamX = farmer.x;
-    targetCamY = farmer.y - 30;
-    targetZoom = 0.96;
+    targetCamX = 1100.0;
+    targetCamY = 720.0;
+    targetZoom = 0.88;
   }
 
   void cycleMood() {
@@ -484,9 +409,9 @@ class FarmWorld {
     time += safeDt;
 
     if (isTitleScreen) {
-      targetCamX = 1135 + math.sin(time * 0.22) * 140;
-      targetCamY = 690 + math.cos(time * 0.18) * 52;
-      targetZoom = 0.92 + math.sin(time * 0.15) * 0.04;
+      targetCamX = 1100 + math.sin(time * 0.22) * 110;
+      targetCamY = 710 + math.cos(time * 0.18) * 42;
+      targetZoom = 0.86 + math.sin(time * 0.15) * 0.03;
     }
 
     final clampedTarget = _clampCamera(
@@ -548,7 +473,7 @@ class FarmWorld {
 
   void setZoomTarget(double newZoom, Size viewport) {
     if (isTitleScreen) return;
-    targetZoom = newZoom.clamp(0.68, 1.85);
+    targetZoom = newZoom.clamp(0.60, 1.85);
     final clamped = _clampCamera(targetCamX, targetCamY, targetZoom, viewport);
     targetCamX = clamped.dx;
     targetCamY = clamped.dy;
@@ -800,8 +725,8 @@ class FarmWorld {
       particles.add(
         Particle(
           kind: ParticleKind.smoke,
-          x: 922,
-          y: 256,
+          x: 786,
+          y: 342,
           vx: 14 + _rng.nextDouble() * 10,
           vy: -24 - _rng.nextDouble() * 10,
           life: 2.6,
@@ -815,7 +740,7 @@ class FarmWorld {
     }
 
     _pollenTimer -= dt;
-    if (_pollenTimer <= 0 && particles.length < 120) {
+    if (_pollenTimer <= 0 && particles.length < 110) {
       _pollenTimer = 0.45;
       _spawnPollen(randomPos: false);
     }
@@ -823,8 +748,8 @@ class FarmWorld {
     _rippleTimer -= dt;
     if (_rippleTimer <= 0) {
       _rippleTimer = 1.05;
-      final rx = FarmWorldConfig.pondX + (_rng.nextDouble() - 0.5) * 240;
-      final ry = FarmWorldConfig.pondY + (_rng.nextDouble() - 0.5) * 120;
+      final rx = FarmWorldConfig.pondX + (_rng.nextDouble() - 0.5) * 200;
+      final ry = FarmWorldConfig.pondY + (_rng.nextDouble() - 0.5) * 100;
       if (isInsidePond(rx, ry, margin: -30)) {
         particles.add(
           Particle(

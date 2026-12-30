@@ -99,7 +99,7 @@ class FarmPainter extends CustomPainter {
       1,
     ]);
 
-    // Seamless painted meadow grass base using GPU ImageShader!
+    // 1. Calm, velvety sunlit Green Farm 3 meadow grass
     final grassShader = ui.ImageShader(
       assets.tileGrass,
       TileMode.repeated,
@@ -108,168 +108,83 @@ class FarmPainter extends CustomPainter {
     );
     c.drawRect(const Rect.fromLTWH(0, 0, w, h), Paint()..shader = grassShader);
 
-    // Warm sunlit contour lighting wash over the seamless meadow
+    // Subtle sunlit vignette focusing attention warmly on the fenced farmyard
     c.drawRect(
       const Rect.fromLTWH(0, 0, w, h),
       Paint()
         ..shader = ui.Gradient.radial(
-          const Offset(1040, 620),
-          1280,
-          const [Color(0x28EEFF88), Color(0x00000000), Color(0x3624511B)],
+          const Offset(1100, 680),
+          1220,
+          const [Color(0x22EEFF8C), Color(0x00000000), Color(0x3624511B)],
           const [0.0, 0.56, 1.0],
         ),
     );
 
-    // Textured golden packed-dirt pathways using GPU ImageShader!
-    final dirtShader = ui.ImageShader(
+    // 2. Unified warm sandstone paver courtyard (ZERO overlapping ribbons, ZERO inner borders!)
+    final paverShader = ui.ImageShader(
       assets.tileDirt,
       TileMode.repeated,
       TileMode.repeated,
       identity,
     );
 
-    void drawTexturedPath(Path p, double width) {
-      // Soft mossy edge shadow blending into grass
-      c.drawPath(
-        p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = width + 22
-          ..color = const Color(0x46345E1C)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-      );
-      // Warm earthy outer lip
-      c.drawPath(
-        p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = width + 10
-          ..color = const Color(0xFF9F7A47),
-      );
-      // Textured sunlit golden dirt surface!
-      c.drawPath(
-        p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = width
-          ..shader = dirtShader,
-      );
-    }
-
-    // Clean, graceful isometric Green Farm 3 path network!
-    final farmhouseToBarn = Path()
-      ..moveTo(935, 610)
-      ..quadraticBezierTo(1065, 675, 1180, 690)
-      ..quadraticBezierTo(1325, 700, 1435, 610)
-      ..quadraticBezierTo(1485, 565, 1495, 535);
-
-    final southEntrance = Path()
-      ..moveTo(1070, 685)
-      ..quadraticBezierTo(1040, 865, 1020, 1030)
-      ..quadraticBezierTo(1010, 1210, 1015, 1460);
-
-    final toGarden = Path()
-      ..moveTo(1070, 685)
-      ..quadraticBezierTo(945, 710, 880, 775)
-      ..quadraticBezierTo(790, 865, 755, 935);
-
-    final toPondDock = Path()
-      ..moveTo(1180, 690)
-      ..quadraticBezierTo(1235, 775, 1295, 865)
-      ..quadraticBezierTo(1325, 905, 1345, 915);
-
-    final toWestOrchard = Path()
-      ..moveTo(935, 610)
-      ..quadraticBezierTo(770, 585, 620, 635)
-      ..quadraticBezierTo(510, 670, 445, 705);
-
-    drawTexturedPath(farmhouseToBarn, 56);
-    drawTexturedPath(southEntrance, 58);
-    drawTexturedPath(toGarden, 44);
-    drawTexturedPath(toPondDock, 44);
-    drawTexturedPath(toWestOrchard, 44);
-
-    // Textured courtyard apron right in front of the farmhouse steps
-    final courtyard = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: const Offset(1045, 650), width: 250, height: 118),
-      const Radius.circular(56),
-    );
-    c.drawRRect(
-      courtyard.inflate(8),
-      Paint()
-        ..color = const Color(0x40345E1C)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
-    );
-    c.drawRRect(courtyard.inflate(4), Paint()..color = const Color(0xFF9E7945));
-    c.drawRRect(courtyard, Paint()..shader = dirtShader);
-
-    // Hand-painted rounded flagstones leading between doors, well, and pond dock
-    final stoneRng = math.Random(91);
-    const stones = <Offset>[
-      Offset(935, 628),
-      Offset(980, 646),
-      Offset(1028, 654),
-      Offset(1078, 662),
-      Offset(1128, 672),
-      Offset(1058, 725),
-      Offset(1046, 780),
-      Offset(1036, 835),
-      Offset(1028, 892),
-      Offset(1022, 952),
-      Offset(1218, 738),
-      Offset(1254, 788),
-      Offset(1292, 842),
-      Offset(1322, 888),
-      Offset(1335, 670),
-      Offset(1390, 635),
-      Offset(1438, 598),
-      Offset(840, 608),
-      Offset(770, 606),
-      Offset(700, 616),
+    final courtyardRRects = <RRect>[
+      // Central E-W courtyard avenue connecting Farmhouse <-> Stone Well <-> Red Barn
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(665, 628, 1535, 712),
+        const Radius.circular(18),
+      ),
+      // Straight front entrance avenue from south gate up to the central courtyard
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(1050, 695, 1150, 1300),
+        const Radius.circular(16),
+      ),
+      // Clean porch apron right beneath the Farmhouse front door
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(685, 578, 905, 646),
+        const Radius.circular(18),
+      ),
+      // Clean porch apron right beneath the Red Barn double doors
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(1295, 568, 1515, 646),
+        const Radius.circular(18),
+      ),
+      // Neat straight walkway spur connecting the avenue to the pond wooden dock
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(1135, 898, 1280, 954),
+        const Radius.circular(12),
+      ),
     ];
-    for (final s in stones) {
-      final rw = 26 + stoneRng.nextDouble() * 14;
-      final rh = 14 + stoneRng.nextDouble() * 6;
-      c.drawOval(
-        Rect.fromCenter(
-          center: s.translate(0, 3),
-          width: rw + 2,
-          height: rh + 2,
-        ),
-        Paint()..color = const Color(0x52523B20),
-      );
-      c.drawOval(
-        Rect.fromCenter(center: s, width: rw, height: rh),
-        Paint()
-          ..color = stoneRng.nextBool()
-              ? const Color(0xFFBFB6A4)
-              : const Color(0xFFB1A895),
-      );
-      c.drawOval(
-        Rect.fromCenter(
-          center: s.translate(-2, -2),
-          width: rw * 0.68,
-          height: rh * 0.56,
-        ),
-        Paint()..color = const Color(0xFFE7E0CD),
-      );
+
+    // Pass A: soft grass drop shadow beneath the whole unified courtyard
+    final shadowPaint = Paint()
+      ..color = const Color(0x422F5719)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9);
+    for (final rr in courtyardRRects) {
+      c.drawRRect(rr.inflate(8), shadowPaint);
     }
 
-    // Soft dappled grass shadow pad beneath the farmhouse terrace & barn apron
+    // Pass B: continuous earthy stone curb rim around the entire outer silhouette
+    final curbPaint = Paint()..color = const Color(0xFF9F7E4E);
+    for (final rr in courtyardRRects) {
+      c.drawRRect(rr.inflate(5), curbPaint);
+    }
+
+    // Pass C: single unified sunlit sandstone paver fill with zero internal seams
+    final fillPaint = Paint()..shader = paverShader;
+    for (final rr in courtyardRRects) {
+      c.drawRRect(rr, fillPaint);
+    }
+
+    // Soft grounded shadow cushions beneath Farmhouse & Red Barn
     c.drawOval(
-      Rect.fromCenter(center: const Offset(935, 520), width: 320, height: 155),
+      Rect.fromCenter(center: const Offset(795, 565), width: 320, height: 120),
       Paint()
         ..color = const Color(0x28355E1C)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
     );
     c.drawOval(
-      Rect.fromCenter(center: const Offset(1475, 495), width: 300, height: 145),
+      Rect.fromCenter(center: const Offset(1405, 560), width: 290, height: 112),
       Paint()
         ..color = const Color(0x28355E1C)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
@@ -280,7 +195,7 @@ class FarmPainter extends CustomPainter {
 
   void _paintPondWithLiveWater(Canvas canvas) {
     final img = assets.pond;
-    const scale = 0.72;
+    const scale = 0.78;
     final drawW = img.width * scale;
     final drawH = img.height * scale;
     final dst = Rect.fromCenter(
@@ -301,14 +216,14 @@ class FarmPainter extends CustomPainter {
       Paint()..filterQuality = FilterQuality.medium,
     );
 
-    // Animated diamond sun sparkles dancing on the crystal pond surface
-    for (var i = 0; i < 6; i++) {
-      final pulse = math.sin(world.time * 2.5 + i * 1.6);
+    // Subtle diamond sun sparkles dancing on the crystal pond surface
+    for (var i = 0; i < 5; i++) {
+      final pulse = math.sin(world.time * 2.4 + i * 1.7);
       if (pulse > 0.35) {
-        final s = (pulse - 0.35) * 9.5;
-        final sx = FarmWorldConfig.pondX - 105 + ((i * 54) % 230);
-        final sy = FarmWorldConfig.pondY - 48 + ((i * 67) % 105);
-        _drawSparkleStar(canvas, Offset(sx, sy), s, const Color(0xDDFFFFFF));
+        final s = (pulse - 0.35) * 8.5;
+        final sx = FarmWorldConfig.pondX - 95 + ((i * 48) % 190);
+        final sy = FarmWorldConfig.pondY - 40 + ((i * 58) % 85);
+        _drawSparkleStar(canvas, Offset(sx, sy), s, const Color(0xCCFFFFFF));
       }
     }
   }
@@ -381,6 +296,63 @@ class FarmPainter extends CustomPainter {
   void _paintDepthSortedWorld(Canvas canvas) {
     final items = <_DrawItem>[];
 
+    // 1. Continuous 4-sided rectangular farm perimeter fence (north behind buildings, south in front!)
+    items.add(
+      _DrawItem(
+        FarmWorld.fenceTop,
+        () => _paintHorizontalFenceRun(
+          canvas,
+          FarmWorld.fenceLeft,
+          FarmWorld.fenceRight,
+          FarmWorld.fenceTop,
+        ),
+      ),
+    );
+    items.add(
+      _DrawItem(
+        FarmWorld.fenceBottom - 1,
+        () => _paintVerticalFenceRun(
+          canvas,
+          FarmWorld.fenceLeft,
+          FarmWorld.fenceTop,
+          FarmWorld.fenceBottom,
+        ),
+      ),
+    );
+    items.add(
+      _DrawItem(
+        FarmWorld.fenceBottom - 1,
+        () => _paintVerticalFenceRun(
+          canvas,
+          FarmWorld.fenceRight,
+          FarmWorld.fenceTop,
+          FarmWorld.fenceBottom,
+        ),
+      ),
+    );
+    items.add(
+      _DrawItem(
+        FarmWorld.fenceBottom,
+        () => _paintHorizontalFenceRun(
+          canvas,
+          FarmWorld.fenceLeft,
+          FarmWorld.gateLeft,
+          FarmWorld.fenceBottom,
+        ),
+      ),
+    );
+    items.add(
+      _DrawItem(
+        FarmWorld.fenceBottom,
+        () => _paintHorizontalFenceRun(
+          canvas,
+          FarmWorld.gateRight,
+          FarmWorld.fenceRight,
+          FarmWorld.fenceBottom,
+        ),
+      ),
+    );
+
     for (final p in world.props) {
       if (p.type == WorldPropType.gardenPlot || p.type == WorldPropType.pond) {
         continue;
@@ -394,6 +366,90 @@ class FarmPainter extends CustomPainter {
     items.sort((a, b) => a.sortY.compareTo(b.sortY));
     for (final item in items) {
       item.draw();
+    }
+  }
+
+  void _paintHorizontalFenceRun(Canvas canvas, double x1, double x2, double y) {
+    // Soft ground shadow strip
+    canvas.drawLine(
+      Offset(x1, y + 6),
+      Offset(x2, y + 6),
+      Paint()
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0x36244816),
+    );
+    // Two beveled horizontal wooden rails
+    for (final ry in [y - 26.0, y - 12.0]) {
+      final rail = Rect.fromLTRB(x1, ry - 4.0, x2, ry + 4.0);
+      canvas.drawRect(rail, Paint()..color = const Color(0xFFA86F38));
+      canvas.drawRect(
+        Rect.fromLTRB(x1, ry - 3.5, x2, ry - 0.5),
+        Paint()..color = const Color(0xFFD59A5C),
+      );
+      canvas.drawRect(
+        rail,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = _ink,
+      );
+    }
+    // Sturdy vertical posts with pyramidal sunlit caps
+    final img = assets.fencePost;
+    const postScale = 0.40;
+    final pw = img.width * postScale;
+    final ph = img.height * postScale;
+    final count = math.max(2, ((x2 - x1) / 68.0).round());
+    for (var i = 0; i <= count; i++) {
+      final px = x1 + (x2 - x1) * (i / count);
+      canvas.drawImageRect(
+        img,
+        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromLTWH(px - pw * 0.5, y - ph + 8, pw, ph),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+    }
+  }
+
+  void _paintVerticalFenceRun(Canvas canvas, double x, double y1, double y2) {
+    // Soft side ground shadow
+    canvas.drawLine(
+      Offset(x + 6, y1),
+      Offset(x + 6, y2),
+      Paint()
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0x36244816),
+    );
+    // Double continuous side rails
+    final rail = Rect.fromLTRB(x - 5.5, y1 - 16, x + 5.5, y2 - 8);
+    canvas.drawRect(rail, Paint()..color = const Color(0xFF9F6832));
+    canvas.drawRect(
+      Rect.fromLTRB(x - 4.0, y1 - 16, x - 0.5, y2 - 8),
+      Paint()..color = const Color(0xFFD19558),
+    );
+    canvas.drawRect(
+      rail,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = _ink,
+    );
+    // Evenly spaced side fence posts
+    final img = assets.fencePost;
+    const postScale = 0.40;
+    final pw = img.width * postScale;
+    final ph = img.height * postScale;
+    final count = math.max(2, ((y2 - y1) / 68.0).round());
+    for (var i = 0; i <= count; i++) {
+      final py = y1 + (y2 - y1) * (i / count);
+      canvas.drawImageRect(
+        img,
+        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromLTWH(x - pw * 0.5, py - ph + 8, pw, ph),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
     }
   }
 
